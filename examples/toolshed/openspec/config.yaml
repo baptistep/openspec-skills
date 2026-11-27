@@ -1,0 +1,5 @@
+schema: spec-driven
+
+context: |
+  Toolshed is a fictional neighbourhood tool-lending app, used to demo the
+  spec-review skill. Neighbours list tools they own and borrow each other's.

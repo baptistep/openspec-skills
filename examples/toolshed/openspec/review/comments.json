@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "41cebc08",
+      "file": "openspec/changes/add-deposits/proposal.md",
+      "section": "Proposal › What Changes",
+      "quote": "A lender can ask for a deposit when listing a tool. The borrower pays it when the loan starts and gets it back when the lender confirms the tool is returned in good shape.",
+      "body": "Cap deposits at 200 euros, or lenders will price neighbours out.",
+      "status": "open",
+      "created": "2026-11-27T11:44:14+00:00",
+      "replies": []
+    },
+    {
+      "id": "f763aa78",
+      "file": "openspec/changes/add-deposits/specs/payments/spec.md",
+      "section": "ADDED Requirements › Requirement: Damage disputes end after 14 days",
+      "quote": "Requirement: Damage disputes end after 14 days",
+      "body": "Why 14 days and not 30? A month feels fairer for the lender.",
+      "status": "addressed",
+      "created": "2026-11-27T11:44:14+00:00",
+      "replies": [
+        {
+          "author": "claude",
+          "at": "2026-11-27T11:52:08+00:00",
+          "body": "No edit. 14 days comes from the design: the deposit is a hold on the borrower's card, and card holds expire, so the dispute must end before the hold does. A 30-day window would need charging the deposit and refunding it later, which the design rejected because borrowers would wait days for their money. If a month matters more, I can switch the design to charge-and-refund and update the payments spec and tasks to match."
+        }
+      ],
+      "updated": "2026-11-27T11:52:08+00:00"
+    }
+  ]
+}

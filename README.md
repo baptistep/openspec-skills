@@ -2,6 +2,8 @@
 
 **Read, review and improve your specs in the browser, and let Claude do the editing.**
 
+![A change open in spec-review: the affected capabilities, a comment on a requirement and Claude's answer in the thread](docs/images/review-thread.png)
+
 [OpenSpec](https://github.com/Fission-AI/OpenSpec) puts the plan in front of the code:
 a proposal, a design, requirement specs and tasks, written before anything is built.
 That only pays off if people actually read the plan and say what's wrong with it.
@@ -35,6 +37,9 @@ Ask Claude Code to *"open the spec review"*. A page opens in your browser with y
   affected capabilities: `+` added, `~` modified, `−` removed requirements.
 - **What actually changes.** Each modified requirement shows a word-by-word diff against the
   current spec. A removed requirement shows the text that goes away.
+
+  ![A modified requirement with a word-by-word diff against the current spec](docs/images/requirement-diff.png)
+
 - **Mistakes before OpenSpec rejects them.** You get a warning when a delta modifies or removes a
   requirement that doesn't exist, or adds one that already does.
 - **Capabilities as they stand today**, with which pending changes will modify, remove or rename
@@ -42,6 +47,8 @@ Ask Claude Code to *"open the spec review"*. A page opens in your browser with y
 - **Use cases, if your project has them** (`use-cases/UC-xx-<slug>.md`). A map of every use case
   by actor highlights those a change affects and outlines those linked to them by a shared
   business rule. Each use case page shows how it changed and every requirement that cites it.
+
+  ![The use case map: changed use cases highlighted, one sharing a business rule outlined, the rest dimmed](docs/images/use-case-map.png)
 
 ### How you give feedback
 
@@ -117,6 +124,21 @@ Then, in any OpenSpec project, ask Claude Code:
 - *"Stop the spec review"* when you're done.
 
 The page uses port 4321, or the next free one.
+
+## Try it on the demo
+
+[`examples/toolshed`](examples/toolshed) is a small fictional OpenSpec project: a neighbourhood
+tool-lending app with an archived first release and two pending changes. It has added, modified
+and removed requirements, a new capability, and use cases linked by shared business rules.
+
+```bash
+cd openspec-skills/examples/toolshed
+claude
+```
+
+Then ask *"open the spec review"*. One comment is already answered by Claude. Another one
+("Cap deposits at 200 euros…") is still open: ask *"address my review comments"* and watch the
+proposal, spec and tasks change. `git checkout examples/toolshed` puts the demo back.
 
 ## Roadmap
 
