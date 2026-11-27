@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec Review</title>
+<script>
+try { const t = localStorage.getItem("spec-review-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+:root {
+  --bg: #fafaf9; --panel: #ffffff; --ink: #1c1917; --muted: #78716c; --line: #e7e5e4;
+  --accent: #2563eb; --accent-soft: #dbeafe; --hover: #f5f5f4;
+  --added: #15803d; --modified: #b45309; --removed: #b91c1c;
+  --note: #fef9c3; --note-line: #eab308; --claude: #ede9fe; --claude-line: #7c3aed;
+  --code: #f5f5f4;
+}
+/* Dark applies when chosen explicitly, or when following the OS and the OS is dark */
+:root[data-theme="dark"] {
+    --bg: #1f1d1b; --panel: #282523; --ink: #e2ddd8; --muted: #a39d97; --line: #3a3532;
+    --accent: #7aa7e8; --accent-soft: #2a3547; --hover: #312d2a;
+    --added: #6fbf86; --modified: #d9a94e; --removed: #e07a72;
+    --note: #3a3420; --note-line: #c99a2e; --claude: #322a45; --claude-line: #a18fd6;
+    --code: #312d2a;
+    color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1f1d1b; --panel: #282523; --ink: #e2ddd8; --muted: #a39d97; --line: #3a3532;
+    --accent: #7aa7e8; --accent-soft: #2a3547; --hover: #312d2a;
+    --added: #6fbf86; --modified: #d9a94e; --removed: #e07a72;
+    --note: #3a3420; --note-line: #c99a2e; --claude: #322a45; --claude-line: #a18fd6;
+    --code: #312d2a;
+    color-scheme: dark;
+  }
+}
+.theme { display: flex; gap: 2px; margin: 0 0 14px; border: 1px solid var(--line); border-radius: 7px; padding: 2px; width: fit-content; }
+.theme button { border: none; background: none; padding: 2px 9px; font-size: 12px; color: var(--muted); border-radius: 5px; }
+.theme button.on { background: var(--accent-soft); color: var(--accent); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+.layout { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+nav { border-right: 1px solid var(--line); background: var(--panel); padding: 20px 14px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+nav h1 { font-size: 15px; margin: 0 0 2px; }
+nav .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+nav h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  margin: 18px 0 6px; }
+nav h3 { font-size: 13px; margin: 10px 0 2px; font-weight: 600; word-break: break-word; }
+nav a { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-radius: 6px;
+  color: var(--ink); font-size: 13px; }
+nav a:hover { background: var(--hover); }
+nav a.active { background: var(--accent-soft); color: var(--accent); }
+.count { background: var(--note-line); color: #fff; border-radius: 10px; padding: 0 7px;
+  font-size: 11px; font-weight: 600; align-self: center; }
+main { padding: 28px 40px 120px; min-width: 0; }
+.doc { max-width: 780px; }
+.toolbar { display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 13px;
+  margin-bottom: 18px; flex-wrap: wrap; }
+.toolbar code { background: var(--code); padding: 1px 6px; border-radius: 4px; }
+.toolbar label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.toolbar .spacer { flex: 1; }
+button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.link { border: none; background: none; color: var(--muted); padding: 2px 6px; }
+button.link:hover { color: var(--ink); }
+
+.block { position: relative; padding: 2px 10px; margin: 0 -10px; border-radius: 6px; }
+.block:hover { background: var(--hover); }
+.block.has-comments { border-left: 3px solid var(--note-line); }
+.add-btn { position: absolute; left: -30px; top: 4px; width: 24px; height: 24px; padding: 0;
+  border-radius: 50%; opacity: 0; font-size: 16px; line-height: 1; color: var(--accent); }
+.block:hover .add-btn, .add-btn:focus { opacity: 1; }
+.block h1, .block h2, .block h3, .block h4 { line-height: 1.3; }
+.block h1 { font-size: 26px; margin: 8px 0; }
+.block h2 { font-size: 20px; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.block h3 { font-size: 16px; margin: 20px 0 6px; }
+.block h4 { font-size: 14px; margin: 14px 0 4px; color: var(--muted); }
+.block p { margin: 6px 0; }
+.block ul, .block ol { margin: 2px 0; padding-left: 22px; }
+.block li.task { list-style: none; margin-left: -20px; }
+.block li.task input { margin-right: 8px; }
+.block pre { background: var(--code); padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+.block code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+.block pre code { padding: 0; background: none; }
+.block blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.block table { border-collapse: collapse; margin: 8px 0; font-size: 14px; display: block; overflow-x: auto; }
+.block th, .block td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+.block hr { border: none; border-top: 1px solid var(--line); }
+.tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; margin-right: 6px;
+  vertical-align: middle; border: 1px solid currentColor; }
+.tag.added { color: var(--added); } .tag.modified { color: var(--modified); }
+.tag.removed { color: var(--removed); } .tag.renamed { color: var(--accent); }
+.kind { color: var(--muted); font-weight: 500; }
+
+.thread { margin: 6px 0 12px 0; display: grid; gap: 8px; }
+.comment { background: var(--note); border-left: 3px solid var(--note-line); border-radius: 6px;
+  padding: 8px 12px; font-size: 14px; }
+.comment.resolved { opacity: .55; }
+.comment .meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.comment .body { white-space: pre-wrap; margin: 2px 0; }
+.comment .quote { font-size: 12px; color: var(--muted); font-style: italic; margin-bottom: 4px; }
+.reply { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: var(--panel); }
+.reply.claude { background: var(--claude); border-left: 3px solid var(--claude-line); }
+.reply .who { font-size: 12px; font-weight: 600; }
+.pill { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 10px; border: 1px solid currentColor; }
+.pill.open { color: var(--note-line); } .pill.addressed { color: var(--claude-line); }
+.pill.resolved { color: var(--added); }
+.editor { display: grid; gap: 6px; margin: 6px 0 12px; }
+textarea { font: inherit; font-size: 14px; width: 100%; min-height: 70px; padding: 8px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); resize: vertical; }
+.editor .row { display: flex; gap: 6px; justify-content: flex-end; }
+.orphans { border: 1px dashed var(--note-line); border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; }
+.orphans h4 { margin: 0 0 6px; font-size: 13px; }
+.empty { color: var(--muted); }
+.overview li { margin: 6px 0; }
+.status { position: fixed; bottom: 12px; right: 16px; font-size: 12px; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); padding: 4px 10px; border-radius: 6px; }
+
+nav .meta { color: var(--muted); font-size: 11px; margin-left: auto; align-self: center; }
+nav .dot { color: var(--modified); font-size: 11px; font-weight: 600; align-self: center; }
+.new { font-size: 10px; font-weight: 700; color: var(--added); border: 1px solid currentColor;
+  border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: middle; }
+.crumbs { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 12px 0 20px; flex-wrap: wrap; }
+.tabs a { padding: 6px 12px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.tabs a.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs a.off { opacity: .45; pointer-events: none; }
+.capmap { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 24px; }
+.capmap td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.capmap tr.sel td { background: var(--accent-soft); }
+.capmap tr:hover td { background: var(--hover); }
+.capmap td.n { text-align: right; white-space: nowrap; width: 1%; }
+.ops { display: inline-flex; gap: 8px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.op-added { color: var(--added); } .op-modified { color: var(--modified); }
+.op-removed { color: var(--removed); } .op-renamed { color: var(--accent); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
+.chip { font-size: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 1px 9px; color: var(--ink);
+  display: inline-flex; gap: 6px; align-items: center; background: var(--panel); }
+.chip:hover { border-color: var(--accent); }
+.cards { display: grid; gap: 14px; margin: 12px 0 28px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; background: var(--panel); }
+.card h3 { margin: 0 0 6px; font-size: 16px; }
+details.diff { margin: 4px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+details.diff summary { cursor: pointer; padding: 5px 10px; font-size: 12px; color: var(--muted); }
+.diffbody { padding: 8px 12px 10px; font-size: 13.5px; white-space: pre-wrap; border-top: 1px solid var(--line); }
+.diffbody del { background: color-mix(in srgb, var(--removed) 18%, transparent); color: var(--removed); }
+.diffbody ins { background: color-mix(in srgb, var(--added) 18%, transparent); color: var(--added); text-decoration: none; }
+.warn { font-size: 12px; color: var(--removed); margin: 2px 0 10px; }
+.recap { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+.mag { font-size: 12px; font-weight: 600; }
+.mag.new { color: var(--added); } .mag.updated { color: var(--modified); }
+.mag.unchanged, .mag.requirements { color: var(--muted); }
+a.btn { border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; font-size: 13px;
+  color: var(--ink); background: var(--panel); font-weight: 400; }
+a.btn:hover { border-color: var(--accent); }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); flex-wrap: wrap; margin: 4px 0 16px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px;
+  border: 1px solid var(--line); }
+.ucgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 6px 0 20px; }
+.uctile { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--panel); color: var(--ink); font-size: 14px; }
+.uctile:hover { border-color: var(--accent); }
+.uctile.changed, .legend i.changed { border: 2px solid var(--accent); background: var(--accent-soft); }
+.uctile.related, .legend i.related { border: 1px dashed var(--modified); }
+.uctile.idle { opacity: .55; }
+.uctile .id { font-size: 12px; color: var(--muted); font-weight: 600; }
+.uctile .rules { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.uctile .rules b { color: var(--modified); }
+.ucgroup { margin: 4px 0 10px; }
+.secs { display: grid; gap: 14px; margin-top: 4px; }
+.sec { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 0 16px 8px; }
+.sec > .sec-head { margin: 0 -16px 6px; padding: 2px 16px; border-bottom: 1px solid var(--line);
+  background: var(--hover); border-radius: 10px 10px 0 0; }
+.sec > .sec-head .block:hover { background: none; }
+.sec > .sec-head .block h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  margin: 6px 0; padding: 0; border: none; }
+.sec.title { padding-top: 6px; }
+.sec.title .block h1 { font-size: 22px; margin: 4px 0; }
+.sec > .reqhead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 16px; font-size: 13px; margin-bottom: 4px; }
+.reqhead .tag { margin: 0; }
+.reqhead .spacer { flex: 1; }
+.sec .block h4 { margin: 12px 0 2px; }
+.subsec { border-left: 3px solid var(--line); padding-left: 12px; margin: 10px 0 6px; }
+.subsec .block h3 { font-size: 15px; margin: 4px 0 2px; }
+.sec ol > li::marker { font-weight: 700; color: var(--accent); }
+.sec .block li { margin: 2px 0; }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 6px 0; font-size: 14px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; font-weight: 500; }
+.ucgroup .via { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.ucgroup a.uc { display: flex; gap: 10px; align-items: baseline; padding: 2px 0 2px 12px; color: var(--ink); font-size: 14px; }
+.ucgroup a.uc:hover { color: var(--accent); }
+
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+  nav { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+  main { padding: 20px 16px 100px; }
+  .add-btn { position: static; opacity: 1; float: right; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main><div class="doc" id="doc"><p class="empty">Loading…</p></div></main>
+</div>
+<div class="status" id="status" hidden></div>
+<script>
+"use strict";
+const state = { docs: null, index: null, comments: [], route: {}, showResolved: false, draftOpen: false,
+  expandDiffs: false, openDiffs: new Set() };
+const $ = (s, el = document) => el.querySelector(s);
+
+// ---------- Markdown → commentable blocks ----------
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
+      /^(https?:|#|\.{0,2}\/|[\w-]+\.md)/.test(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : t);
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
+}
+
+function headingHtml(level, text) {
+  let html = inline(text);
+  const delta = text.match(/^(ADDED|MODIFIED|REMOVED|RENAMED)\b/);
+  if (delta) html = `<span class="tag ${delta[1].toLowerCase()}">${delta[1]}</span>` + inline(text.slice(delta[1].length).trim());
+  const kind = text.match(/^(Requirement|Scenario):\s*/);
+  if (kind) html = `<span class="kind">${kind[1]}:</span> ` + inline(text.slice(kind[0].length));
+  return `<h${level}>${html}</h${level}>`;
+}
+
+const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+
+function renderList(lines) {
+  // Renders a list item with its nested children; indentation decides nesting
+  const items = [];
+  for (const line of lines) {
+    const m = line.match(LIST_RE);
+    if (m) items.push({ indent: m[1].length, ordered: /\d/.test(m[2]), start: parseInt(m[2], 10), text: m[3] });
+    else if (items.length && line.trim()) items[items.length - 1].text += " " + line.trim();
+  }
+  let i = 0;
+  function build(minIndent) {
+    let html = "", tag = null, start = 1;
+    while (i < items.length && items[i].indent >= minIndent) {
+      const it = items[i];
+      if (it.indent > minIndent && html) { html = html.replace(/<\/li>$/, build(it.indent) + "</li>"); continue; }
+      if (!tag) { tag = it.ordered ? "ol" : "ul"; start = it.start || 1; }
+      i++;
+      const task = it.text.match(/^\[( |x|X)\]\s+(.*)$/);
+      html += task
+        ? `<li class="task"><input type="checkbox" disabled ${task[1] !== " " ? "checked" : ""}>${inline(task[2])}</li>`
+        : `<li>${inline(it.text)}</li>`;
+    }
+    return tag === "ol" ? `<ol start="${start}">${html}</ol>` : `<ul>${html}</ul>`;
+  }
+  return build(items.length ? items[0].indent : 0);
+}
+
+function parseBlocks(md) {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const blocks = [], headings = [];
+  const section = () => headings.filter(Boolean).join(" › ");
+  const push = (html, text) => blocks.push({ html, text: text.trim().replace(/\s+/g, " "), section: section() });
+  let i = 0;
+  const isStart = l => /^(#{1,6}\s|```|>|\|)/.test(l) || LIST_RE.test(l) || /^\s*(-{3,}|\*{3,})\s*$/.test(l);
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+
+    let m;
+    if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*$/))) {
+      const level = m[1].length;
+      headings.length = level - 1;
+      headings[level - 1] = m[2];
+      push(headingHtml(level, m[2]), m[2]);
+      i++;
+    } else if (line.startsWith("```")) {
+      const body = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith("```")) body.push(lines[i++]);
+      i++;
+      push(`<pre><code>${esc(body.join("\n"))}</code></pre>`, body.join(" ").slice(0, 300));
+    } else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+      push("<hr>", "---"); i++;
+    } else if (line.startsWith("|") && i + 1 < lines.length && /^\|?[\s:|-]+\|?$/.test(lines[i + 1])) {
+      const rows = [];
+      while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]);
+      const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const head = cells(rows[0]).map(c => `<th>${inline(c)}</th>`).join("");
+      const body = rows.slice(2).map(r => `<tr>${cells(r).map(c => `<td>${inline(c)}</td>`).join("")}</tr>`).join("");
+      push(`<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`, rows.join(" "));
+    } else if (line.startsWith(">")) {
+      const body = [];
+      while (i < lines.length && lines[i].startsWith(">")) body.push(lines[i++].replace(/^>\s?/, ""));
+      push(`<blockquote>${inline(body.join(" "))}</blockquote>`, body.join(" "));
+    } else if (LIST_RE.test(line) && !line.match(LIST_RE)[1]) {
+      // One block per top-level item, so each task / bullet can be commented on
+      const item = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() && !(LIST_RE.test(lines[i]) && !lines[i].match(LIST_RE)[1])
+             && (/^\s/.test(lines[i]) || !isStart(lines[i]))) item.push(lines[i++]);
+      push(renderList(item), item.join(" ").replace(LIST_RE, "$3"));
+    } else {
+      const body = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() && !isStart(lines[i])) body.push(lines[i++]);
+      const kv = body.map(l => l.match(/^\*\*([^*]+?):?\*\*:?\s*(.*)$/));
+      push(kv.every(Boolean)
+        ? `<dl class="kv">${kv.map(m => `<dt>${inline(m[1])}</dt><dd>${inline(m[2])}</dd>`).join("")}</dl>`
+        : `<p>${inline(body.join(" "))}</p>`, body.join(" "));
+    }
+  }
+  return blocks;
+}
+
+// ---------- Spec structure: changes, capabilities, requirement links ----------
+const norm = s => s.trim().toLowerCase().replace(/\s+/g, " ");
+const OP_RE = /^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements/i;
+const REQ_RE = /^###\s+Requirement:\s*(.+?)\s*$/;
+
+function reqSections(md) {
+  // Splits a spec into requirement sections, tagged with the delta operation they sit under
+  const sections = [], renames = [];
+  let op = null, cur = null;
+  for (const line of md.replace(/\r\n/g, "\n").split("\n")) {
+    let m;
+    if ((m = line.match(OP_RE))) { op = m[1].toLowerCase(); cur = null; continue; }
+    if ((m = line.match(REQ_RE))) { cur = { name: m[1], op, lines: [] }; sections.push(cur); continue; }
+    if (/^#{1,3}\s/.test(line)) { cur = null; continue; }
+    if (op === "renamed") {
+      const from = line.match(/FROM:\s*`?(?:###\s*)?Requirement:\s*(.+?)`?\s*$/);
+      const to = line.match(/TO:\s*`?(?:###\s*)?Requirement:\s*(.+?)`?\s*$/);
+      if (from) renames.push({ from: from[1], to: null });
+      if (to && renames.length) renames[renames.length - 1].to = to[1];
+    }
+    if (cur) cur.lines.push(line);
+  }
+  sections.forEach(s => s.body = s.lines.join("\n").trim());
+  return { sections, renames };
+}
+
+function classify(path) {
+  const m = path.match(/^openspec\/changes\/(archive\/)?([^/]+)\/(.+)$/);
+  if (m) {
+    const spec = m[3].match(/^specs\/([^/]+)\/spec\.md$/);
+    const uc = m[3].match(/^use-cases\/(?:.*\/)?(UC-\d+)\b[^/]*\.md$/);
+    if (uc) return { kind: "change", archived: !!m[1], change: m[2], tab: "use-cases", uc: uc[1] };
+    return { kind: "change", archived: !!m[1], change: m[2], tab: spec ? "specs" : m[3].replace(/\.md$/, ""), cap: spec && spec[1] };
+  }
+  const s = path.match(/^openspec\/specs\/([^/]+)\/spec\.md$/);
+  return s ? { kind: "cap", cap: s[1] } : { kind: "other" };
+}
+
+function buildIndex(docs) {
+  const files = new Map(), caps = new Map(), changes = [];
+  const cap = name => caps.get(name) || caps.set(name, { name, current: null, touches: [], reqTouch: new Map() }).get(name);
+  docs.specs.forEach(f => { files.set(f.path, f); cap(f.name).current = f; });
+
+  for (const [list, archived] of [[docs.changes, false], [docs.archived, true]]) {
+    for (const c of list) {
+      const ch = { name: c.name, archived, files: {}, deltas: [] };
+      for (const f of c.files) {
+        files.set(f.path, f);
+        const info = classify(f.path);
+        if (info.tab !== "specs") { ch.files[info.tab] = f; continue; }
+        const { sections, renames } = reqSections(f.content);
+        const counts = { added: 0, modified: 0, removed: 0, renamed: renames.length };
+        sections.forEach(s => s.op && s.op !== "renamed" && counts[s.op]++);
+        const delta = { cap: info.cap, file: f, sections, renames, counts };
+        ch.deltas.push(delta);
+        if (archived) continue;
+        const target = cap(info.cap);
+        target.touches.push({ change: c.name, counts });
+        const mark = (name, op) => {
+          const key = norm(name);
+          target.reqTouch.set(key, [...(target.reqTouch.get(key) || []), { change: c.name, op }]);
+        };
+        sections.filter(s => s.op === "modified" || s.op === "removed").forEach(s => mark(s.name, s.op));
+        renames.forEach(r => mark(r.from, "renamed"));
+      }
+      changes.push(ch);
+    }
+  }
+  return { files, caps: [...caps.values()].sort((a, b) => a.name.localeCompare(b.name)), changes, ucs: buildUseCases(docs, changes, files) };
+}
+
+// ---------- Use cases (product-spec schema) ----------
+const UC_REF = /\bUC-\d+\b/g;
+const ucTitle = content => ((content.match(/^#\s+UC-\d+:\s*(.+?)\s*$/m) || [])[1]) || "";
+
+function proposalWhy(ch) {
+  // First paragraph under "## Why", as a one-line recap of the change
+  const md = ch.files.proposal ? ch.files.proposal.content.replace(/\r\n/g, "\n") : "";
+  const m = md.match(/^##\s+Why\s*\n+([\s\S]*?)(?:\n\s*\n|\n#|$)/m);
+  return m ? m[1].replace(/\s+/g, " ").trim() : "";
+}
+
+// A use case is affected by a pending change when the change has its UC file, or a spec delta requirement cites it
+function buildUseCases(docs, changes, files) {
+  const ucs = new Map();
+  const uc = id => ucs.get(id) || ucs.set(id, { id, name: "", baseline: null, existed: false, touches: [] }).get(id);
+  const touch = (u, ch) => u.touches.find(t => t.ch === ch) || (u.touches.push({ ch, file: null, reqs: [] }), u.touches.at(-1));
+  const baseline = new Map((docs.baseline_use_cases || []).map(f => [f.id, f]));
+  const inSpecs = new Set(docs.specs.flatMap(f => f.content.match(UC_REF) || []));
+
+  for (const ch of changes.filter(c => !c.archived)) {
+    const src = (docs.changes.find(c => c.name === ch.name) || {}).use_cases || [];
+    src.forEach(f => { files.set(f.path, f); touch(uc(f.id), ch).file = f; });
+    for (const d of ch.deltas) {
+      for (const s of d.sections.filter(s => s.op && s.op !== "renamed")) {
+        new Set((s.name + "\n" + s.body).match(UC_REF) || []).forEach(id =>
+          touch(uc(id), ch).reqs.push({ cap: d.cap, name: s.name, op: s.op }));
+      }
+    }
+  }
+  for (const u of ucs.values()) {
+    u.baseline = baseline.get(u.id) || null;
+    u.existed = !!u.baseline || inSpecs.has(u.id);
+    const named = u.touches.find(t => t.file);
+    u.name = ucTitle(named ? named.file.content : u.baseline ? u.baseline.content : "");
+    u.touches.forEach(t => {
+      const counts = { added: 0, modified: 0, removed: 0, renamed: 0 };
+      t.reqs.forEach(r => counts[r.op]++);
+      t.counts = counts;
+      t.magnitude = !t.file ? "requirements" : !u.baseline ? "new"
+        : t.file.content.trim() === u.baseline.content.trim() ? "unchanged" : "updated";
+    });
+  }
+  const num = id => parseInt(id.slice(3), 10);
+  return [...ucs.values()].sort((a, b) => num(a.id) - num(b.id));
+}
+
+function currentReq(capName, reqName) {
+  const c = state.index.caps.find(x => x.name === capName);
+  if (!c || !c.current) return null;
+  return reqSections(c.current.content).sections.find(s => norm(s.name) === norm(reqName)) || null;
+}
+
+// ---------- Word diff ----------
+function wordDiff(a, b) {
+  const clean = s => s.replace(/\*\*|`/g, "").replace(/^#+\s*/gm, "");
+  // Words keep their trailing whitespace so changed runs read as phrases, not word/space fragments
+  const words = s => clean(s).match(/\s*\S+\s*/g) || [];
+  const A = words(a), B = words(b), same = (x, y) => x.trim() === y.trim();
+  if (A.length * B.length > 4e6) return `<del>${esc(clean(a))}</del>\n<ins>${esc(clean(b))}</ins>`;
+  const n = A.length, m = B.length, dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = same(A[i], B[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out = [];
+  const emit = (t, s) => out.length && out[out.length - 1][0] === t ? out[out.length - 1][1] += s : out.push([t, s]);
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (same(A[i], B[j])) { emit("=", B[j]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) emit("-", A[i++]);
+    else emit("+", B[j++]);
+  }
+  while (i < n) emit("-", A[i++]);
+  while (j < m) emit("+", B[j++]);
+  return out.map(([t, s]) => t === "=" ? esc(s) : t === "-" ? `<del>${esc(s)}</del>` : `<ins>${esc(s)}</ins>`).join("");
+}
+
+// ---------- Data ----------
+async function api(path, body) {
+  const res = await fetch(path, body ? {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  } : { cache: "no-store" });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  return res.json();
+}
+
+function flash(msg) {
+  const el = $("#status");
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(flash.t); flash.t = setTimeout(() => el.hidden = true, 2500);
+}
+
+const visible = c => state.showResolved || c.status !== "resolved";
+const openIn = pred => state.comments.filter(c => c.status !== "resolved" && pred(c.file)).length;
+const changeComments = ch => openIn(p => { const i = classify(p); return i.kind === "change" && i.change === ch.name && i.archived === ch.archived; });
+const ucComments = u => openIn(p => u.touches.some(t => t.file && t.file.path === p));
+const countBadge = n => n ? `<span class="count">${n}</span>` : "";
+const opsHtml = c => `<span class="ops">${["added", "modified", "removed", "renamed"].filter(k => c[k])
+  .map(k => `<span class="op-${k}" title="${k}">${{ added: "+", modified: "~", removed: "−", renamed: "↻" }[k]}${c[k]}</span>`).join("")}</span>`;
+
+function changeRoute(ch, tab, cap) {
+  return "#" + ["change", ch.archived ? "archive" : null, ch.name, tab, cap].filter(Boolean).map(encodeURIComponent).join("/");
+}
+const ucRoute = (id, change) => "#" + ["uc", id, change].filter(Boolean).map(encodeURIComponent).join("/");
+function routeFor(path) {
+  const i = classify(path);
+  if (i.uc) return ucRoute(i.uc, i.archived ? null : i.change);
+  if (i.kind === "cap") return `#cap/${encodeURIComponent(i.cap)}`;
+  if (i.kind === "change") return changeRoute({ name: i.change, archived: i.archived }, i.tab, i.cap);
+  return "#";
+}
+function parseRoute() {
+  const parts = location.hash.slice(1).split("/").map(decodeURIComponent).filter(Boolean);
+  if (parts[0] === "cap") return { view: "cap", cap: parts[1] };
+  if (parts[0] === "map") return { view: "map", change: parts[1] };
+  if (parts[0] === "changes") return { view: "changes" };
+  if (parts[0] === "uc") return { view: "uc", id: parts[1], change: parts[2] };
+  if (parts[0] === "change") {
+    const archived = parts[1] === "archive";
+    const [name, tab, cap] = parts.slice(archived ? 2 : 1);
+    return { view: "change", archived, name, tab: tab || "proposal", cap };
+  }
+  return { view: "overview" };
+}
+
+// ---------- Rendering ----------
+function renderNav() {
+  const { changes, caps } = state.index, r = state.route;
+  const active = ch => r.view === "change" && r.name === ch.name && r.archived === ch.archived;
+  const changeLink = ch => `<a href="${changeRoute(ch)}" class="${active(ch) ? "active" : ""}">
+    <span>${esc(ch.name)}</span><span class="meta">${ch.deltas.length} cap${ch.deltas.length === 1 ? "" : "s"}</span>${countBadge(changeComments(ch))}</a>`;
+  const total = state.comments.filter(c => c.status !== "resolved").length;
+  const pending = changes.filter(c => !c.archived), archived = changes.filter(c => c.archived);
+  const onMap = r.view === "map" || r.view === "overview" && hasUseCases();
+  const onChanges = r.view === "changes" || r.view === "overview" && !hasUseCases();
+  const theme = document.documentElement.dataset.theme || "auto";
+  let html = `<h1>${esc(state.docs.project)}</h1><div class="sub">OpenSpec review</div>
+    <div class="theme">${["auto", "light", "dark"].map(t => `<button data-theme-set="${t}" class="${theme === t ? "on" : ""}"
+      title="${t === "auto" ? "Follow system setting" : t[0].toUpperCase() + t.slice(1) + " theme"}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>`;
+  if (hasUseCases()) html += `<a href="#" class="${onMap ? "active" : ""}"><span>Overview · use case map</span></a>`;
+  html += `<h2>Changes</h2><a href="#changes" class="${onChanges ? "active" : ""}"><span>All changes &amp; comments</span>${countBadge(total)}</a>` +
+    (pending.length ? pending.map(changeLink).join("") : `<div class="empty">None</div>`);
+  if (state.index.ucs.length) html += `<h2>Use cases</h2>`;
+  html += state.index.ucs.map(u => {
+    const n = u.touches.length;
+    return `<a href="${ucRoute(u.id)}" class="${r.view === "uc" && r.id === u.id ? "active" : ""}">
+      <span>${esc(u.id)}${u.name ? " · " + esc(u.name) : ""}${u.existed ? "" : `<span class="new">NEW</span>`}</span>
+      <span class="dot" title="Affected by ${n} pending change${n > 1 ? "s" : ""}">●${n > 1 ? n : ""}</span>
+      ${countBadge(ucComments(u))}</a>`;
+  }).join("");
+  html += `<h2>Capabilities</h2>` + caps.map(c => {
+    const n = c.touches.length;
+    return `<a href="#cap/${encodeURIComponent(c.name)}" class="${r.view === "cap" && r.cap === c.name ? "active" : ""}">
+      <span>${esc(c.name)}${c.current ? "" : `<span class="new">NEW</span>`}</span>
+      ${n ? `<span class="dot" title="Touched by ${n} pending change${n > 1 ? "s" : ""}">●${n > 1 ? n : ""}</span>` : ""}
+      ${countBadge(c.current ? openIn(p => p === c.current.path) : 0)}</a>`;
+  }).join("");
+  if (archived.length) html += `<h2>Archive</h2>` + archived.map(changeLink).join("");
+  $("#nav").innerHTML = html;
+}
+
+function commentHtml(c, withQuote) {
+  const replies = (c.replies || []).map(r =>
+    `<div class="reply ${r.author === "claude" ? "claude" : ""}"><div class="who">${r.author === "claude" ? "Claude" : "You"}</div>
+     <div class="body">${esc(r.body)}</div></div>`).join("");
+  const toggle = c.status === "resolved"
+    ? `<button class="link" data-act="reopen" data-id="${c.id}">Reopen</button>`
+    : `<button class="link" data-act="resolve" data-id="${c.id}">Resolve</button>`;
+  return `<div class="comment ${c.status}" id="c-${c.id}">
+    ${withQuote && c.quote ? `<div class="quote">${esc(c.section ? c.section + " — " : "")}“${esc(c.quote.slice(0, 140))}”</div>` : ""}
+    <div class="body">${esc(c.body)}</div>${replies}
+    <div class="meta"><span class="pill ${c.status}">${c.status}</span>
+      <span>${new Date(c.created).toLocaleString()}</span>
+      ${toggle}<button class="link" data-act="reply" data-id="${c.id}">Reply</button>
+      <button class="link" data-act="delete" data-id="${c.id}">Delete</button></div></div>`;
+}
+
+function toolbar(path) {
+  return `<div class="toolbar"><code>${esc(path)}</code><span class="spacer"></span>
+    <label><input type="checkbox" id="show-resolved" ${state.showResolved ? "checked" : ""}> Show resolved</label>
+    <button id="toggle-diffs">${state.expandDiffs ? "Collapse" : "Expand"} diffs</button>
+    <button id="reload">Reload files</button></div>`;
+}
+
+// Renders one markdown file as commentable blocks; `extra(block)` injects links/diffs after a block.
+// opts.intro goes right under the toolbar; opts.sectioned wraps each ## section (and ### within it) in a container;
+// opts.filter(block) renders only part of the file; opts.bare drops the toolbar.
+function renderFile(file, extra = () => "", opts = {}) {
+  const blocks = parseBlocks(file.content);
+  const comments = state.comments.filter(c => c.file === file.path);
+  const attached = new Set();
+  const forBlock = b => comments.filter(c => c.section === b.section && c.quote === b.text.slice(0, 300));
+  blocks.forEach(b => forBlock(b).forEach(c => attached.add(c.id)));
+  // Comments whose text was since edited (e.g. by Claude) no longer match a block
+  // A filtered render shows part of a file, so its orphans belong to the full view
+  const orphans = opts.filter ? [] : comments.filter(c => !attached.has(c.id) && visible(c));
+  const shown = opts.filter ? blocks.filter(opts.filter) : blocks;
+  const base = state.blocks.length;
+  shown.forEach(b => state.blocks.push({ ...b, file: file.path }));
+  const parts = shown.map((b, k) => {
+    const i = base + k;
+    const cs = forBlock(b).filter(visible);
+    return `<div class="block ${cs.length ? "has-comments" : ""}" data-i="${i}">
+      <button class="add-btn" title="Comment" data-act="add" data-i="${i}">+</button>${b.html}</div>
+      ${extra(b)}${cs.length ? `<div class="thread">${cs.map(c => commentHtml(c)).join("")}</div>` : ""}`;
+  });
+  return (opts.bare ? "" : toolbar(file.path)) + (opts.intro || "") +
+    (orphans.length ? `<div class="orphans"><h4>Comments on text that has since changed</h4>
+      <div class="thread">${orphans.map(c => commentHtml(c, true)).join("")}</div></div>` : "") +
+    (opts.sectioned ? sectioned(shown, parts) : parts.join(""));
+}
+
+function sectioned(blocks, parts) {
+  const secs = [];
+  let sec = null, sub = null;
+  blocks.forEach((b, i) => {
+    const level = (b.html.match(/^<h([1-6])>/) || [])[1];
+    if (level === "2") { sec = { head: parts[i], body: [] }; secs.push(sec); sub = null; return; }
+    if (!sec) { sec = { head: "", body: [], title: true }; secs.push(sec); }
+    if (level === "3") { sub = [parts[i]]; sec.body.push(sub); return; }
+    if (level && +level < 3) sub = null;
+    sub ? sub.push(parts[i]) : sec.body.push(parts[i]);
+  });
+  return `<div class="secs">${secs.map(x => `<section class="sec ${x.title ? "title" : ""}">
+    ${x.head ? `<div class="sec-head">${x.head}</div>` : ""}
+    ${x.body.map(p => Array.isArray(p) ? `<div class="subsec">${p.join("")}</div>` : p).join("")}</section>`).join("")}</div>`;
+}
+
+const reqHeading = b => b.html.startsWith("<h3") && b.text.startsWith("Requirement:") ? b.text.replace(/^Requirement:\s*/, "") : null;
+const deltaOp = b => (b.section.split(" › ").map(s => s.match(/^(ADDED|MODIFIED|REMOVED|RENAMED)\b/)).find(Boolean) || [])[1];
+
+function diffPanel(key, label, html) {
+  return `<details class="diff" data-key="${esc(key)}" ${state.expandDiffs || state.openDiffs.has(key) ? "open" : ""}>
+    <summary>${label}</summary><div class="diffbody">${html}</div></details>`;
+}
+
+function deltaExtras(capName, delta) {
+  return b => {
+    const name = reqHeading(b);
+    if (!name) return "";
+    const op = (deltaOp(b) || "").toLowerCase();
+    const current = currentReq(capName, name);
+    const capLink = `<a href="#cap/${encodeURIComponent(capName)}">${esc(capName)}</a>`;
+    if (op === "modified") {
+      const proposed = delta.sections.find(s => s.op === "modified" && norm(s.name) === norm(name));
+      return current
+        ? diffPanel(`${delta.file.path}|${name}`, "Changes vs current", wordDiff(current.body, proposed ? proposed.body : ""))
+        : `<div class="warn">No requirement with this name in ${capLink}; OpenSpec will reject this MODIFIED.</div>`;
+    }
+    if (op === "removed") {
+      return current
+        ? diffPanel(`${delta.file.path}|${name}`, "Current text being removed", `<del>${esc(current.body.replace(/\*\*|`/g, "").replace(/^#+\s*/gm, ""))}</del>`)
+        : `<div class="warn">No requirement with this name in ${capLink}.</div>`;
+    }
+    if (op === "added" && current) return `<div class="warn">A requirement with this name already exists in ${capLink}.</div>`;
+    return "";
+  };
+}
+
+function capMap(ch, selected) {
+  if (!ch.deltas.length) return `<p class="empty">This change has no spec deltas.</p>`;
+  return `<table class="capmap">${ch.deltas.map(d => {
+    const isNew = !state.index.caps.find(c => c.name === d.cap && c.current);
+    return `<tr class="${selected === d.cap ? "sel" : ""}">
+      <td><a href="${changeRoute(ch, "specs", d.cap)}">${esc(d.cap)}</a>${isNew ? `<span class="new">NEW</span>` : ""}</td>
+      <td class="n">${opsHtml(d.counts)}</td><td class="n">${countBadge(openIn(p => p === d.file.path))}</td></tr>`;
+  }).join("")}</table>`;
+}
+
+function renderChange(r) {
+  const ch = state.index.changes.find(c => c.name === r.name && c.archived === r.archived);
+  if (!ch) return `<p class="empty">Change not found: ${esc(r.name)}</p>`;
+  const tabs = ["proposal", "design", "specs", "tasks"].map(t => {
+    const has = t === "specs" ? ch.deltas.length : ch.files[t];
+    const n = t === "specs" ? openIn(p => ch.deltas.some(d => d.file.path === p)) : ch.files[t] ? openIn(p => p === ch.files[t].path) : 0;
+    const label = t[0].toUpperCase() + t.slice(1) + (t === "specs" ? ` (${ch.deltas.length})` : "");
+    return `<a href="${changeRoute(ch, t)}" class="${r.tab === t ? "active" : ""} ${has ? "" : "off"}">${label}${countBadge(n)}</a>`;
+  }).join("");
+  let body;
+  if (r.tab === "specs") {
+    const cap = r.cap || (ch.deltas.length === 1 ? ch.deltas[0].cap : null);
+    const delta = ch.deltas.find(d => d.cap === cap);
+    body = `<h3>Affected capabilities</h3>${capMap(ch, cap)}` +
+      (delta ? renderFile(delta.file, deltaExtras(cap, delta)) : `<p class="empty">Pick a capability to review its delta.</p>`);
+  } else {
+    body = ch.files[r.tab] ? renderFile(ch.files[r.tab]) : `<p class="empty">No ${r.tab}.md in this change.</p>`;
+  }
+  const ucs = ch.archived ? [] : state.index.ucs.filter(u => u.touches.some(t => t.ch === ch));
+  const ucChips = ucs.length ? `<div class="crumbs">Use cases <a class="btn" href="${mapRoute(ch.name)}">View in app use case map</a></div><div class="chips">${ucs.map(u => {
+    const t = u.touches.find(t => t.ch === ch);
+    return `<a class="chip" href="${ucRoute(u.id, ch.name)}">${esc(u.id)}${u.name ? " · " + esc(u.name) : ""}
+      ${magHtml(t.magnitude)}${countBadge(t.file ? openIn(p => p === t.file.path) : 0)}</a>`;
+  }).join("")}</div>` : "";
+  return `<div class="crumbs">${ch.archived ? "Archived change" : "Change"}</div>
+    <div class="block"><h1>${esc(ch.name)}</h1></div>${ucChips}<div class="tabs">${tabs}</div>${body}`;
+}
+
+function renderCap(r) {
+  const cap = state.index.caps.find(c => c.name === r.cap);
+  if (!cap) return `<p class="empty">Capability not found: ${esc(r.cap)}</p>`;
+  const changeOf = name => state.index.changes.find(c => c.name === name && !c.archived);
+  const chips = cap.touches.map(t => `<a class="chip" href="${changeRoute(changeOf(t.change), "specs", cap.name)}">
+    ${esc(t.change)} ${opsHtml(t.counts)}</a>`).join("");
+  const head = `<div class="crumbs">Capability</div><div class="block"><h1>${esc(cap.name)}</h1></div>
+    ${cap.touches.length ? `<div class="crumbs">Pending changes</div><div class="chips">${chips}</div>` : ""}`;
+  if (!cap.current) return head + `<p>This capability doesn't exist yet. It's proposed by the change${cap.touches.length > 1 ? "s" : ""} above.</p>`;
+  // Under each current requirement, link the pending changes that modify, remove or rename it
+  const badges = b => {
+    const name = reqHeading(b);
+    const touches = name && cap.reqTouch.get(norm(name));
+    if (!touches) return "";
+    return `<div class="chips">${touches.map(t => `<a class="chip" href="${changeRoute(changeOf(t.change), "specs", cap.name)}">
+      <span class="op-${t.op}">${{ modified: "~ modified", removed: "− removed", renamed: "↻ renamed" }[t.op]}</span> in ${esc(t.change)}</a>`).join("")}</div>`;
+  };
+  return head + renderFile(cap.current, badges);
+}
+
+const MAGNITUDE = { new: "NEW", updated: "text updated", unchanged: "text unchanged", requirements: "via requirements only" };
+const magHtml = m => `<span class="mag ${m}">${MAGNITUDE[m]}</span>`;
+const OP_LABEL = { added: "+ added", modified: "~ modified", removed: "− removed" };
+
+const inRequirement = name => b => b.section.split(" › ").some(h => norm(h) === norm("Requirement: " + name));
+
+// Every requirement that cites the use case, shown in full with its diff and commentable in place
+function ucSpecs(u) {
+  const rows = u.touches.flatMap(t => t.reqs.map(q => ({ t, q })));
+  if (!rows.length) return "";
+  return `<h3>Affected specs</h3><p class="recap">${rows.length} requirement${rows.length > 1 ? "s" : ""} cite ${esc(u.id)}.</p>
+    <div class="secs">${rows.map(({ t, q }) => {
+      const delta = t.ch.deltas.find(d => d.cap === q.cap);
+      return `<section class="sec"><div class="sec-head reqhead"><span class="tag ${q.op}">${q.op.toUpperCase()}</span>
+        <a href="#cap/${encodeURIComponent(q.cap)}">${esc(q.cap)}</a><span class="kind">in</span><a href="${changeRoute(t.ch)}">${esc(t.ch.name)}</a>
+        <span class="spacer"></span><a class="btn" href="${changeRoute(t.ch, "specs", q.cap)}">Open delta</a></div>
+        ${renderFile(delta.file, deltaExtras(q.cap, delta), { bare: true, filter: inRequirement(q.name) })}</section>`;
+    }).join("")}</div>`;
+}
+
+function renderUseCase(r) {
+  const u = state.index.ucs.find(x => x.id === r.id);
+  if (!u) return `<p class="empty">Use case not affected by any pending change: ${esc(r.id)}</p>`;
+  const cards = u.touches.map(t => {
+    const why = proposalWhy(t.ch);
+    const reqs = t.reqs.map(q => `<a class="chip" href="${changeRoute(t.ch, "specs", q.cap)}">
+      <span class="op-${q.op}">${OP_LABEL[q.op]}</span> ${esc(q.name)} <span class="kind">${esc(q.cap)}</span></a>`).join("");
+    return `<div class="card"><h3><a href="${changeRoute(t.ch)}">${esc(t.ch.name)}</a> ${magHtml(t.magnitude)}
+        ${t.reqs.length ? opsHtml(t.counts) : ""}</h3>
+      ${why ? `<p class="recap">${inline(why)}</p>` : ""}
+      ${reqs ? `<div class="chips">${reqs}</div>` : `<p class="recap">No spec requirement cites ${esc(u.id)}.</p>`}</div>`;
+  }).join("");
+  const head = `<div class="crumbs">Use case</div>
+    <div class="block"><h1>${esc(u.id)}${u.name ? ": " + esc(u.name) : ""}${u.existed ? "" : `<span class="new">NEW</span>`}</h1></div>
+    <h3>Affected by ${u.touches.length} change${u.touches.length > 1 ? "s" : ""}</h3><div class="cards">${cards}</div>`;
+
+  const withFile = u.touches.filter(t => t.file);
+  const t = withFile.find(t => t.ch.name === r.change) || withFile[0];
+  if (!t) {
+    return head + (u.baseline
+      ? `<h3>Current text</h3><p class="recap">From archived change ${esc(u.baseline.change)}; no pending change edits it.</p>
+         ${sectioned(parseBlocks(u.baseline.content), parseBlocks(u.baseline.content).map(b => `<div class="block">${b.html}</div>`))}`
+      : `<p class="empty">No use case file for ${esc(u.id)} in any change.</p>`) + ucSpecs(u);
+  }
+  const picker = withFile.length > 1 ? `<div class="chips">${withFile.map(w => `<a class="chip" href="${ucRoute(u.id, w.ch.name)}"
+    style="${w === t ? "border-color: var(--accent)" : ""}">${esc(w.ch.name)}</a>`).join("")}</div>` : "";
+  const diff = t.magnitude === "updated"
+    ? diffPanel(`${t.file.path}|baseline`, `Changes vs ${esc(u.baseline.change)}`, wordDiff(u.baseline.content, t.file.content)) : "";
+  return head + `<h3>Use case text in ${esc(t.ch.name)}</h3>${picker}` + renderFile(t.file, undefined, { intro: diff, sectioned: true }) + ucSpecs(u);
+}
+
+const ucRules = content => {
+  const m = content.replace(/\r\n/g, "\n").match(/^##\s+Business Rules\s*\n([\s\S]*?)(?=\n#|$)/m);
+  return new Set(m ? m[1].match(/\bBR-\d+\b/g) || [] : []);
+};
+
+// Groups the change's use cases into clusters that share business rules (transitively)
+function ucClusters(ch) {
+  const items = state.index.ucs.map(u => ({ u, t: u.touches.find(t => t.ch === ch) })).filter(x => x.t)
+    .map(x => ({ ...x, rules: ucRules(x.t.file ? x.t.file.content : x.u.baseline ? x.u.baseline.content : "") }));
+  const parent = items.map((_, i) => i);
+  const root = i => parent[i] === i ? i : (parent[i] = root(parent[i]));
+  items.forEach((a, i) => items.forEach((b, j) => {
+    if (j > i && [...a.rules].some(r => b.rules.has(r))) parent[root(j)] = root(i);
+  }));
+  const groups = new Map();
+  items.forEach((x, i) => groups.set(root(i), [...(groups.get(root(i)) || []), x]));
+  const connected = [], standalone = [];
+  for (const g of groups.values()) {
+    if (g.length === 1) { standalone.push(g[0]); continue; }
+    // A rule links the cluster when at least two of its use cases apply it
+    const shared = [...new Set(g.flatMap(x => [...x.rules]))].filter(r => g.filter(x => x.rules.has(r)).length > 1).sort();
+    connected.push({ items: g, shared });
+  }
+  return { connected, standalone };
+}
+
+function ucRecap(ch) {
+  const { connected, standalone } = ucClusters(ch);
+  if (!connected.length && !standalone.length) return "";
+  const row = x => `<a class="uc" href="${ucRoute(x.u.id, ch.name)}"><span>${esc(x.u.id)}${x.u.name ? " · " + esc(x.u.name) : ""}</span>
+    ${magHtml(x.t.magnitude)}${countBadge(x.t.file ? openIn(p => p === x.t.file.path) : 0)}</a>`;
+  return `<div class="crumbs">Use cases <a class="btn" href="${mapRoute(ch.name)}">View in app use case map</a></div>` +
+    connected.map(c => `<div class="ucgroup"><div class="via">Connected via ${c.shared.map(esc).join(", ")}</div>${c.items.map(row).join("")}</div>`).join("") +
+    (standalone.length ? `<div class="ucgroup"><div class="via">${connected.length ? "Standalone" : "No shared business rules"}</div>${standalone.map(row).join("")}</div>` : "");
+}
+
+const ucActor = content => ((content.match(/^\*\*Primary actor:\*\*\s*(.+?)\s*$/m) || [])[1]) || "Unknown actor";
+const mapRoute = change => change ? `#map/${encodeURIComponent(change)}` : "#";
+const hasUseCases = () => state.index.ucs.length || (state.docs.baseline_use_cases || []).length;
+
+// Every use case in the app: latest archived copy, then pending versions. The highlighted change's version wins.
+function appUseCases(ch) {
+  const all = new Map();
+  (state.docs.baseline_use_cases || []).forEach(f => all.set(f.id, { id: f.id, file: f, source: null }));
+  const pending = state.index.changes.filter(c => !c.archived);
+  const filesOf = c => (state.docs.changes.find(d => d.name === c.name) || {}).use_cases || [];
+  for (const c of pending.filter(c => c !== ch)) filesOf(c).forEach(f => {
+    const cur = all.get(f.id);
+    if (!cur || (!ch && !cur.source)) all.set(f.id, { id: f.id, file: f, source: c });
+  });
+  if (ch) filesOf(ch).forEach(f => all.set(f.id, { id: f.id, file: f, source: ch }));
+  // Cited by a requirement but with no file anywhere
+  state.index.ucs.forEach(u => all.has(u.id) || all.set(u.id, { id: u.id, file: null, source: null }));
+  return [...all.values()].map(x => {
+    const content = x.file ? x.file.content : "";
+    const u = state.index.ucs.find(u => u.id === x.id);
+    const touches = u ? u.touches.filter(t => !ch || t.ch === ch) : [];
+    return { ...x, u, touches, name: ucTitle(content) || (u && u.name) || "", actor: ucActor(content), rules: ucRules(content) };
+  });
+}
+
+function renderMap(r) {
+  const ch = r.change ? state.index.changes.find(c => c.name === r.change && !c.archived) : null;
+  if (r.change && !ch) return `<p class="empty">Change not found: ${esc(r.change)}</p>`;
+  const items = appUseCases(ch);
+  const changed = items.filter(x => x.touches.length);
+  const changedRules = new Set(changed.flatMap(x => [...x.rules]));
+  items.forEach(x => {
+    x.shared = x.touches.length ? [] : [...x.rules].filter(rule => changedRules.has(rule)).sort();
+    x.kind = x.touches.length ? "changed" : x.shared.length ? "related" : "idle";
+  });
+  const num = id => parseInt(id.slice(3), 10);
+  const actors = new Map();
+  items.sort((a, b) => num(a.id) - num(b.id)).forEach(x => actors.set(x.actor, [...(actors.get(x.actor) || []), x]));
+
+  const tile = x => {
+    const tags = x.touches.map(t => magHtml(t.magnitude) + (ch ? "" : ` <span class="kind">${esc(t.ch.name)}</span>`)).join("<br>");
+    const elsewhere = !x.touches.length && x.source && x.source !== ch ? `<span class="kind">proposed in ${esc(x.source.name)}</span>` : "";
+    const rules = [...x.rules].sort().map(rule => changedRules.has(rule) && x.kind !== "idle" ? `<b>${esc(rule)}</b>` : esc(rule)).join(", ");
+    return `<a class="uctile ${x.kind}" href="${ucRoute(x.id, x.touches.length && ch ? ch.name : null)}">
+      <div class="id">${esc(x.id)}</div><div>${esc(x.name || "(no use case file)")}</div>
+      <div>${tags || elsewhere}</div>${rules ? `<div class="rules">${rules}</div>` : ""}</a>`;
+  };
+  const count = k => items.filter(x => x.kind === k).length;
+  const picker = `<div class="chips"><a class="chip" href="${mapRoute()}" style="${ch ? "" : "border-color: var(--accent)"}">All pending changes</a>
+    ${state.index.changes.filter(c => !c.archived).map(c => `<a class="chip" href="${mapRoute(c.name)}"
+      style="${c === ch ? "border-color: var(--accent)" : ""}">${esc(c.name)}</a>`).join("")}</div>`;
+  return `<div class="crumbs">${esc(state.docs.project)} · overview</div>
+    <div class="block"><h1>Use case map</h1></div>
+    <p class="recap">Every use case in the app, grouped by who starts it. Pick a change to see what it touches in context, or open
+    <a href="#changes">All changes</a> to review proposals, specs and comments.</p>${picker}
+    <p>${ch ? `<a href="${changeRoute(ch)}">${esc(ch.name)}</a> changes` : "Pending changes touch"} <b>${count("changed")}</b> of ${items.length} use cases.
+      ${count("related") ? `<b>${count("related")}</b> more share a business rule with them.` : ""}</p>
+    <div class="legend"><span><i class="changed"></i>Changed</span><span><i class="related"></i>Shares a business rule with a changed use case</span>
+      <span><i style="opacity:.55"></i>Not affected</span></div>
+    ${[...actors.entries()].map(([actor, xs]) => `<h3>${esc(actor)}</h3><div class="ucgrid">${xs.map(tile).join("")}</div>`).join("")}`;
+}
+
+function renderOverview() {
+  const pending = state.index.changes.filter(c => !c.archived);
+  const shown = state.comments.filter(visible);
+  const byFile = {};
+  shown.forEach(c => (byFile[c.file] = byFile[c.file] || []).push(c));
+  return `<div class="toolbar"><code>openspec/</code><span class="spacer"></span>
+      <label><input type="checkbox" id="show-resolved" ${state.showResolved ? "checked" : ""}> Show resolved</label>
+      <button id="reload">Reload files</button></div>
+    <div class="crumbs">${esc(state.docs.project)}</div><div class="block"><h1>Changes</h1></div>
+    <p>Open a change to review its proposal, design, spec deltas and tasks. Open a capability to read the current spec
+    and see which changes touch it. Open a use case to see which changes affect it and how much${hasUseCases() ? `, or the <a href="#">use case map</a> for the whole app` : ""}. Hover any block and click <b>+</b> to comment; when you're done, ask Claude to
+    <i>address the review comments</i>.</p>
+    <h2>Pending changes</h2>
+    ${pending.length ? `<div class="cards">${pending.map(ch => `<div class="card">
+      <h3><a href="${changeRoute(ch)}">${esc(ch.name)}</a> ${countBadge(changeComments(ch))}</h3>${capMap(ch)}${ucRecap(ch)}</div>`).join("")}</div>`
+      : `<p class="empty">No pending changes.</p>`}
+    <h2>${state.showResolved ? "All" : "Open"} comments (${shown.length})</h2>
+    ${shown.length ? Object.entries(byFile).map(([file, cs]) =>
+      `<h3><a href="${routeFor(file)}">${esc(file)}</a></h3><div class="thread">${cs.map(c => commentHtml(c, true)).join("")}</div>`).join("")
+      : `<p class="empty">No comments yet.</p>`}`;
+}
+
+function render() {
+  if (!state.index) return; // hash changed before the first load finished
+  state.route = parseRoute();
+  state.blocks = [];
+  renderNav();
+  const r = state.route;
+  $("#doc").innerHTML = r.view === "change" ? renderChange(r) : r.view === "cap" ? renderCap(r)
+    : r.view === "uc" ? renderUseCase(r) : r.view === "map" ? renderMap(r)
+    : r.view === "overview" && hasUseCases() ? renderMap({}) : renderOverview();
+}
+
+function openEditor(after, placeholder, onSave) {
+  document.querySelectorAll(".editor").forEach(e => e.remove());
+  const ed = document.createElement("div");
+  ed.className = "editor";
+  ed.innerHTML = `<textarea placeholder="${placeholder}"></textarea>
+    <div class="row"><button data-x="cancel">Cancel</button><button class="primary" data-x="save">Save</button></div>`;
+  after.after(ed);
+  const ta = $("textarea", ed);
+  ta.focus();
+  state.draftOpen = true;
+  const close = () => { ed.remove(); state.draftOpen = false; };
+  const save = async () => {
+    if (!ta.value.trim()) return;
+    try { await onSave(ta.value); close(); await refreshComments(true); flash("Saved"); }
+    catch (e) { flash("Error: " + e.message); }
+  };
+  ed.addEventListener("click", e => {
+    if (e.target.dataset.x === "cancel") close();
+    if (e.target.dataset.x === "save") save();
+  });
+  ta.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+    if (e.key === "Escape") close();
+  });
+}
+
+// ---------- Events ----------
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-act]");
+  if (t) {
+    const { act, id } = t.dataset;
+    if (act === "add") {
+      const b = state.blocks[+t.dataset.i];
+      const anchor = t.closest(".block");
+      // Open the editor after any diff panel / thread that follows the block
+      let after = anchor;
+      while (after.nextElementSibling && !after.nextElementSibling.classList.contains("block")
+             && !after.nextElementSibling.classList.contains("editor")) after = after.nextElementSibling;
+      const file = b.file;
+      openEditor(after, "Your comment… (⌘↵ to save)",
+        body => api("/api/comments", { file, section: b.section, quote: b.text.slice(0, 300), body }));
+    } else if (act === "reply") {
+      openEditor(t.closest(".comment"), "Reply… (⌘↵ to save)", reply => api(`/api/comments/${id}`, { reply }));
+    } else if (act === "resolve" || act === "reopen") {
+      await api(`/api/comments/${id}`, { status: act === "resolve" ? "resolved" : "open" });
+      await refreshComments(true);
+    } else if (act === "delete") {
+      t.textContent = "Click again to delete";
+      if (t.dataset.armed) { await api(`/api/comments/${id}`, { delete: true }); await refreshComments(true); }
+      t.dataset.armed = "1";
+    }
+    return;
+  }
+  const themeBtn = e.target.closest("[data-theme-set]");
+  if (themeBtn) {
+    const t = themeBtn.dataset.themeSet;
+    if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    try { t === "auto" ? localStorage.removeItem("spec-review-theme") : localStorage.setItem("spec-review-theme", t); } catch (err) {}
+    renderNav();
+    return;
+  }
+  if (e.target.id === "reload") { await loadDocs(); flash("Files reloaded"); }
+  if (e.target.id === "toggle-diffs") { state.expandDiffs = !state.expandDiffs; state.openDiffs.clear(); render(); }
+});
+
+// Remember which diff panels are open across re-renders (comment polling re-renders the page)
+document.addEventListener("toggle", e => {
+  const key = e.target.dataset && e.target.dataset.key;
+  if (key) e.target.open ? state.openDiffs.add(key) : state.openDiffs.delete(key);
+}, true);
+
+document.addEventListener("change", e => {
+  if (e.target.id === "show-resolved") { state.showResolved = e.target.checked; render(); }
+});
+
+window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
+
+async function loadDocs() {
+  state.docs = await api("/api/docs");
+  state.index = buildIndex(state.docs);
+  render();
+}
+
+let lastComments = "";
+async function refreshComments(force) {
+  const data = await api("/api/comments");
+  const json = JSON.stringify(data.comments);
+  if (!force && (json === lastComments || state.draftOpen)) return;
+  lastComments = json;
+  state.comments = data.comments;
+  const y = window.scrollY;
+  render(); window.scrollTo(0, y);
+}
+
+(async () => {
+  try {
+    const [docs, comments] = await Promise.all([api("/api/docs"), api("/api/comments")]);
+    state.docs = docs; state.index = buildIndex(docs);
+    state.comments = comments.comments; lastComments = JSON.stringify(comments.comments);
+    render();
+  } catch (e) { $("#doc").innerHTML = `<p>The review page couldn't load: ${esc(e.message)}</p>`; }
+  // Picks up Claude's replies written straight to comments.json
+  setInterval(() => refreshComments(false).catch(() => {}), 4000);
+})();
+</script>
+</body>
+</html>
