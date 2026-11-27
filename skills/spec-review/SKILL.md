@@ -27,17 +27,19 @@ Comments are saved to `openspec/review/comments.json`. Then Claude addresses the
 
 ## Mode 2: Address comments
 
-1. Read `openspec/review/comments.json`. Work only on comments with `"status": "open"`. If the file is missing or has none, say so and stop.
+1. Read `openspec/review/comments.json`. Work only on comments with `"status": "open"`; `status` is the only signal (the page sets a comment back to `open` when the user replies). If the file is missing or has none, say so and stop.
 2. Each comment has `file` (relative to the project), `section` (heading path, joined with ` › `), `quote` (the commented block's text, possibly truncated), `body`, and `replies` (a thread; the latest `you` reply is the most recent ask).
 3. For each comment, find the block via `section` + `quote`, then:
    - **Clear change request** → edit the artifact. Keep OpenSpec conventions (`### Requirement:`, `#### Scenario:`, WHEN/THEN bullets, delta headers such as `## ADDED Requirements`).
-     - **Keep the change consistent.** Search the whole change folder (proposal, design, tasks, every spec delta, use case files) for what you edited, and update every place that says the same thing. Mention in the reply each other file you changed.
+     - **Keep the change consistent.** Search the whole change folder (proposal, design, tasks, every spec delta, use case files) for what you edited, and update every place that says the same thing. Adding a scenario that makes the request testable is part of the edit. Mention in the reply each other file you changed.
+     - **Outside the change.** If the edit also affects a current spec or an archived use case that isn't in this change, don't copy it into the change; name it in the reply so the user can decide.
+     - **Side effects.** If a clear request conflicts with something else in the change, still make the edit, and point out the conflict in the reply.
      - **Completed tasks.** If the edit means a task ticked `[x]` is no longer done as written, untick it and say so in the reply.
-     - **Use case files.** Follow the project's use case template if it has one, and never change a `UC-xx` identifier. If the project keeps a list or diagram of use cases, keep it in agreement.
+     - **Use case files.** Follow the project's use case template if it has one, and never change a `UC-xx` or `BR-xx` identifier. A new business rule takes the next number not used by any use case in the project, archive included. If the project keeps a list or diagram of use cases, keep it in agreement.
    - **Question or ambiguous request** → do not edit; answer in a reply. If the answer suggests a small edit, offer it in the reply instead of making it. The user's reply reopens the comment, and their answer becomes the request.
    - Ask in the chat only when a decision is truly the user's to make and it blocks several comments.
-4. Record the outcome in `comments.json`: append `{"author": "claude", "body": "<what changed, or the answer>", "at": "<timestamp>"}` to `replies`, set `status` to `"addressed"`, and set `updated` to the same timestamp. Timestamps are UTC in the server's format, `YYYY-MM-DDTHH:MM:SS+00:00` (e.g. `2026-11-27T10:30:53+00:00`). Never set `"resolved"`; only the user resolves. Write valid JSON, keep all other fields and comments unchanged, and write the file in one go (the page may add a comment at any time).
-5. If the OpenSpec CLI is installed, run `openspec validate <change> --strict` for each change you touched and fix any errors.
+4. Record the outcome in `comments.json`: append `{"author": "claude", "body": "<what changed, or the answer>", "at": "<timestamp>"}` to `replies`, set `status` to `"addressed"`, and set `updated` to the same timestamp. Timestamps are UTC in the server's format, `YYYY-MM-DDTHH:MM:SS+00:00` (e.g. `2026-11-27T10:30:53+00:00`). Never set `"resolved"`; only the user resolves. Write valid JSON, keep all other fields and comments unchanged, and replace the file atomically (write a temporary file next to it, then rename it), because the page may add a comment at any time. Use 2-space indentation and a trailing newline, as the server does.
+5. If the OpenSpec CLI is installed, run `openspec validate <change> --strict` from the project folder for each change you touched and fix any errors.
 6. Summarize in the chat: how many comments were addressed, which were answered without edits, and which files changed. The open page picks up replies within a few seconds; the user clicks **Reload files** to see the edited text. Comments whose block text changed appear under "Comments on text that has since changed" at the top of the file, which is expected.
 
 ## Stopping
