@@ -23,4 +23,5 @@ You write the **building layer** of a product spec: the technology decisions in 
    node "${CLAUDE_PLUGIN_ROOT}/scripts/specs.mjs" check
    ```
    If the build dropped or changed what you wrote, you edited a generated part: move your text into Decisions, into an extra section, or into added tasks.
-6. Reply with a short report: the main decisions, which of them are proposals for the team to confirm, the number of tasks you added, and anything `check` still reports.
+6. Everything you need is in the files above and in the project. Don't read the plugin's `tooling/` source.
+7. Reply with a short report: the main decisions, which of them are proposals for the team to confirm, the number of tasks you added, and anything `check` still reports.

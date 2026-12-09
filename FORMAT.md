@@ -123,7 +123,7 @@ It also reports named technologies outside `systems.md` and `autonomy.md`, and b
 
 ## Sample
 
-These files come from the HR Policy Assistant sample (`tooling/test/fixtures/sample-what.ts`). `tooling/test/export-format-doc.test.ts` checks that they match what the scripts write and that they validate.
+These files come from the HR Policy Assistant sample (`tooling/test/fixtures/sample-what.ts`); the second `autonomy.md` comes from a sales assistant whose AI drafts and sends emails (`sample-autonomy.ts`). `tooling/test/export-format-doc.test.ts` checks that they match what the scripts write and that they validate.
 
 File: `docs/product/product.json`
 
@@ -158,6 +158,81 @@ File: `docs/product/product.json`
     "STEP-02"
   ]
 }
+~~~~
+
+File: `docs/product/brief.md`
+
+~~~~markdown
+# Product Brief
+
+## Idea
+
+Employees ask HR policy questions and get answers from the HR handbook, with the source shown.
+
+## Kind
+
+Internal tool, for our own team.
+
+## Who It Is For
+
+Employees of a mid-sized company, and the HR team that answers their questions today.
+
+## Stakeholders
+
+- HR director: fewer repeated questions to the team.
+- Legal: no answer that reads as legal advice.
+
+## Their Problem
+
+Employees can't find policy answers quickly, so they email HR, who answer the same questions every week.
+
+## Value Proposition
+
+A trustworthy answer in seconds, taken only from the company's own HR documents, with the source shown.
+
+## Why Build, Not Buy
+
+Off-the-shelf HR assistants can't answer from our own policies, and they charge per employee.
+
+## Scope
+
+- Answering HR policy questions from the HR handbook.
+- Keeping the documents up to date.
+
+## Non-Goals
+
+- Giving legal advice.
+- Answering questions about individual salaries.
+~~~~
+
+File: `docs/product/releases.md`
+
+~~~~markdown
+# Release Plan
+
+## Journey
+
+1. Get an answer
+2. Keep the documents current
+
+## Release 1: Employees get policy answers without emailing HR
+
+### Objectives
+- Employees ask a policy question and get an answer with its sources.
+
+### Reasoning
+Answering questions is the value; HR updates documents by hand for now.
+
+### Use Cases
+- UC-01: Ask a policy question
+
+## Not Planned
+
+- UC-02: Update policy documents
+
+## Work in Progress
+
+_None._
 ~~~~
 
 File: `docs/product/use-cases/UC-01-ask-a-policy-question.md`
@@ -260,6 +335,86 @@ Employees ask their questions in a Teams chat and get the answer there.
 The agent reads the HR policy documents from the HR SharePoint site.
 ~~~~
 
+File: `docs/product/autonomy.md`
+
+~~~~markdown
+# Autonomy Rules
+
+_None._ This product takes no actions in other systems.
+~~~~
+
+File: `docs/product/autonomy.md` (a product whose AI drafts or acts)
+
+~~~~markdown
+# Autonomy Rules
+
+## AR-01: Send a follow-up email
+**System:** Gmail
+**Level:** On its own
+**Limits:** Up to 50 a day
+**Can be undone:** No
+
+Only to prospects who already replied once.
+
+## AR-03: Send a first email
+**System:** Gmail
+**Level:** After a person approves
+**Limits:** _None._
+**Can be undone:** No
+~~~~
+
+File: `openspec/changes/create-hr-policy-assistant/proposal.md`
+
+~~~~markdown
+# Proposal: HR Policy Assistant
+
+## Why
+
+Employees spend time searching the HR handbook and asking HR the same questions.
+
+## Vision
+
+Employees get a trustworthy answer to any HR policy question in seconds, and HR spends its time on people instead of repeated emails.
+
+## Current Situation and Alternatives
+
+Employees email HR or search the intranet, and answers take days.
+
+A longer FAQ page was considered but goes out of date quickly; a dedicated HR helpdesk person was too costly.
+
+## Success Measures
+
+- Half as many policy emails to HR within three months.
+- Employees rate answers useful.
+
+## What Changes
+
+- Employees can ask questions about HR policies in plain language.
+- HR staff can keep the policy documents the agent answers from up to date.
+
+## Capabilities
+
+### New Capabilities
+- `policy-answers`: Lets employees get answers to HR policy questions grounded in the official policy documents.
+- `policy-documents`: Lets HR staff manage the set of policy documents the agent answers from.
+- `business-rules`: The business rules the product must always respect, each checked where a use case applies it.
+
+### Modified Capabilities
+_None._
+
+## Impact
+
+Fewer repetitive questions to the HR team.
+
+## Releases
+
+### Release 1: Employees get policy answers without emailing HR
+
+- Employees ask a policy question and get an answer with its sources.
+
+Use cases: UC-01
+~~~~
+
 File: `openspec/changes/create-hr-policy-assistant/specs/policy-answers/spec.md`
 
 ~~~~markdown
@@ -360,4 +515,74 @@ File: `openspec/changes/create-hr-policy-assistant/tasks.md`
 - [ ] 3.1 Run `openspec validate create-hr-policy-assistant --strict` and verify it passes
 - [ ] 3.2 Run the tests and verify they all pass
 - [ ] 3.3 When the repository has `scripts/check-coverage.mjs`, run it and verify every UC, BR and AR has a test
+~~~~
+
+File: `openspec/changes/create-hr-policy-assistant/design.md`
+
+~~~~markdown
+# Design: HR Policy Assistant
+
+## Context
+
+Employees ask HR policy questions and get answers from the HR handbook, with the source shown.
+
+For: Employees of a mid-sized company, and the HR team that answers their questions today.
+
+Uses AI that answers.
+
+The product brief, use cases and business rules are in `docs/product/`; the requirements are in this change's `specs/`.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Answering HR policy questions from the HR handbook.
+- Keeping the documents up to date.
+
+**Non-Goals:**
+- Giving legal advice.
+- Answering questions about individual salaries.
+
+## Data Model
+
+```mermaid
+erDiagram
+  POLICY_DOCUMENT["Policy Document"] {
+    string title
+    string last_updated
+  }
+  PASSAGE["Passage"] {
+    string text
+  }
+  POLICY_DOCUMENT ||--o{ PASSAGE : "contains"
+```
+
+### Policy Document
+A document from the HR handbook.
+
+- title: The document's title.
+- last updated: When HR last changed it.
+
+### Passage
+A part of a policy document that can answer a question.
+
+- text: The content of the passage.
+
+### Relationships
+- Policy Document -> Passage (one-to-many): contains
+
+## Systems and Connections
+
+### Where it starts
+- **Microsoft Teams:** Employees ask their questions in a Teams chat and get the answer there.
+
+### Where knowledge lives
+- **SharePoint:** The agent reads the HR policy documents from the HR SharePoint site.
+
+## Autonomy
+
+_None._ The product takes no actions in other systems.
+
+## Decisions
+
+Technology choices (languages, frameworks, data stores, hosting, AI models) go here, each with its reason, before building. This section is kept when the design is regenerated.
 ~~~~

@@ -84,6 +84,6 @@ ${autonomy(what)}
 
 ## Decisions
 
-Technology choices (languages, frameworks, data stores, hosting, AI models) are made by the team, or follow \`docs/architecture.md\` when the engineering setup is included. Record each one here before building.
+Technology choices (languages, frameworks, data stores, hosting, AI models) go here, each with its reason, before building. This section is kept when the design is regenerated.
 `;
 }

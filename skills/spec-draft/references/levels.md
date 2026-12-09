@@ -79,7 +79,7 @@ Rules:
 
 ## 5. design and tasks
 
-This level isn't technology-neutral: it's where the team's building choices go. It comes after a clean `check` at the engineering level.
+This level isn't technology-neutral: it's where the team's building choices go. It comes after a clean `check` at the engineering level. `check` doesn't look for technology names in `design.md` or `tasks.md`, so name technologies freely there. Name current versions, for example the AI model you'd use today, and say they're a choice to revisit.
 
 - **`design.md`:** the build writes every section except **Decisions**. Write Decisions as a list of choices, each with its reason and the alternative set aside: architecture, languages and frameworks, data storage, hosting, AI models, and how each external system in `systems.md` is reached.
   - **Existing codebase:** read it first and follow what's already chosen.
