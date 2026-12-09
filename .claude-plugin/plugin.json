@@ -1,0 +1,9 @@
+{
+  "name": "openspec-skills",
+  "displayName": "OpenSpec skills",
+  "description": "Draft, check and review product specs for OpenSpec: from a document to use cases, business rules, a data model and requirement specs a coding agent can build from.",
+  "version": "0.1.0",
+  "author": { "name": "Baptiste Picard" },
+  "license": "MIT",
+  "keywords": ["openspec", "specs", "spec-driven development", "use cases", "product"]
+}
