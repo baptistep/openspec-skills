@@ -1,0 +1,233 @@
+{
+  "formatVersion": 5,
+  "product": {
+    "idea": "Fixit Saturdays lets neighbours book a repair at the repair café before the Saturday, only in slots where a volunteer fixer with the right skill is present, and lets the volunteers run the day and record every repair outcome.",
+    "ai": {
+      "effect": "drafts"
+    }
+  },
+  "kind": "internal",
+  "change": "create-fixit-saturdays",
+  "counters": {
+    "nextUseCase": 11,
+    "nextBusinessRule": 14,
+    "nextAutonomyRule": 3,
+    "nextRelease": 3,
+    "nextStep": 8
+  },
+  "assumed": [
+    "successMeasures",
+    "whyUs",
+    "vision"
+  ],
+  "useCaseOrder": [
+    "UC-01",
+    "UC-02",
+    "UC-03",
+    "UC-04",
+    "UC-05",
+    "UC-06",
+    "UC-07",
+    "UC-08",
+    "UC-09",
+    "UC-10"
+  ],
+  "releases": [
+    "REL-01",
+    "REL-02"
+  ],
+  "journey": [
+    "STEP-01",
+    "STEP-02",
+    "STEP-03",
+    "STEP-04",
+    "STEP-05",
+    "STEP-06",
+    "STEP-07"
+  ],
+  "traces": {
+    "delivers": [
+      {
+        "outcome": "Neighbours book a repair before the Saturday, only in slots where a fixer with the right skill is present.",
+        "useCases": [
+          "UC-01",
+          "UC-02",
+          "UC-05"
+        ]
+      },
+      {
+        "outcome": "Fixers say in advance which Saturdays they come and what they can fix.",
+        "useCases": [
+          "UC-03",
+          "UC-04"
+        ]
+      },
+      {
+        "outcome": "The coordinator checks neighbours in on the day and sees who is waiting for which fixer.",
+        "useCases": [
+          "UC-06",
+          "UC-07"
+        ]
+      },
+      {
+        "outcome": "Fixers record the outcome of every repair.",
+        "useCases": [
+          "UC-08"
+        ]
+      },
+      {
+        "outcome": "Neighbours receive a repair note drafted from the fixer's notes and approved by the fixer before it is sent.",
+        "useCases": [
+          "UC-09"
+        ]
+      },
+      {
+        "outcome": "The coordinator produces the yearly report for the city council: items seen, items repaired and kilos saved from landfill.",
+        "useCases": [
+          "UC-10"
+        ]
+      }
+    ],
+    "serves": [
+      {
+        "item": "Item Type",
+        "kind": "entity",
+        "useCases": [
+          "UC-01",
+          "UC-04",
+          "UC-05",
+          "UC-08",
+          "UC-10"
+        ]
+      },
+      {
+        "item": "Season",
+        "kind": "entity",
+        "useCases": [
+          "UC-02"
+        ]
+      },
+      {
+        "item": "Saturday",
+        "kind": "entity",
+        "useCases": [
+          "UC-02",
+          "UC-04",
+          "UC-05",
+          "UC-07"
+        ]
+      },
+      {
+        "item": "Time Slot",
+        "kind": "entity",
+        "useCases": [
+          "UC-02",
+          "UC-05"
+        ]
+      },
+      {
+        "item": "Neighbour",
+        "kind": "entity",
+        "useCases": [
+          "UC-02",
+          "UC-05",
+          "UC-06",
+          "UC-09"
+        ]
+      },
+      {
+        "item": "Household",
+        "kind": "entity",
+        "useCases": [
+          "UC-05"
+        ]
+      },
+      {
+        "item": "Fixer",
+        "kind": "entity",
+        "useCases": [
+          "UC-03",
+          "UC-04",
+          "UC-05",
+          "UC-06",
+          "UC-07",
+          "UC-08",
+          "UC-09"
+        ]
+      },
+      {
+        "item": "Availability",
+        "kind": "entity",
+        "useCases": [
+          "UC-04"
+        ]
+      },
+      {
+        "item": "Booking",
+        "kind": "entity",
+        "useCases": [
+          "UC-05",
+          "UC-06",
+          "UC-07",
+          "UC-08",
+          "UC-09"
+        ]
+      },
+      {
+        "item": "Check-in",
+        "kind": "entity",
+        "useCases": [
+          "UC-06",
+          "UC-07"
+        ]
+      },
+      {
+        "item": "Repair Outcome",
+        "kind": "entity",
+        "useCases": [
+          "UC-08",
+          "UC-09",
+          "UC-10"
+        ]
+      },
+      {
+        "item": "Repair Note",
+        "kind": "entity",
+        "useCases": [
+          "UC-09"
+        ]
+      },
+      {
+        "item": "Council Report",
+        "kind": "entity",
+        "useCases": [
+          "UC-10"
+        ]
+      },
+      {
+        "item": "Brevo",
+        "kind": "system",
+        "useCases": [
+          "UC-03",
+          "UC-05",
+          "UC-09"
+        ]
+      },
+      {
+        "item": "AR-01",
+        "kind": "autonomy",
+        "useCases": [
+          "UC-09"
+        ]
+      },
+      {
+        "item": "AR-02",
+        "kind": "autonomy",
+        "useCases": [
+          "UC-03",
+          "UC-05"
+        ]
+      }
+    ]
+  }
+}
