@@ -1,6 +1,6 @@
 # OpenSpec skills for Claude Code
 
-**Read, review and improve your specs in the browser, and let Claude do the editing.**
+**Turn a product document into specs a coding agent can build from, check them without AI, and review them in the browser while Claude does the editing.**
 
 ![A change open in spec-review: the affected capabilities, a comment on a requirement and Claude's answer in the thread](docs/images/review-thread.png)
 
@@ -14,14 +14,77 @@ In practice that's hard:
 - Feedback ends up in chat, a PR thread or someone's head, and the spec never hears about it.
 - The person who knows the product best is often not the one comfortable reading Markdown in a terminal.
 
-These skills give your OpenSpec folder a readable, commentable page that runs on your machine.
-They also close the loop: you comment, Claude edits the specs, and you check the result.
+And before any of that, someone has to write the plan. A product brief says what people want, but
+not the use cases, the rules, the data or the requirements a coding agent needs. Writing those by
+hand is slow; asking an AI in one go gives you a confident wall of text that drifts from the brief.
 
-| Skill | What it does | Status |
+This plugin gives you three skills that work together:
+
+| Skill | What it does |
+| --- | --- |
+| [`spec-draft`](#spec-draft) | Turns a brief, PRD, notes or call transcript into a full spec, level by level, each level checked before the next |
+| [`spec-check`](#spec-check) | Checks a spec with a script, not a model: gaps, broken links between levels, technology that crept into the "what" |
+| [`spec-review`](#spec-review) | Opens every change and spec as a page in your browser, where you comment and Claude edits |
+
+They share one [format](FORMAT.md): a product described for people in `docs/product/`, next to a
+standard OpenSpec change for the coding agent. No custom schema, so stock `openspec validate` and
+`/opsx:apply` work on it as they are. `spec-review` also works on any OpenSpec project, in this
+format or not.
+
+The method comes from [Specline](https://specline.app), where it was built and tuned on real
+product documents, and is now open source here.
+
+---
+
+## spec-draft
+
+Ask Claude Code to *"draft the spec from docs/brief.pdf"*. It reads the document, asks you the few
+things it doesn't say (who exactly it's for, the smallest first release worth using, whether and how
+far it uses AI), then writes the spec top down:
+
+| Level | What gets written | Checked for |
 | --- | --- | --- |
-| [`spec-review`](#spec-review) | Read every change and spec as a page, comment on any paragraph, and have Claude address the comments | Available |
-| `spec-edit` | Edit change artifacts directly in the same page, validated as you save | Planned |
-| `spec-share` | Turn a change into a single read-only HTML file for people who don't have the repo | Planned |
+| 1. Direction | Brief and proposal: who it's for, their problem, why they'd switch, success measures, the outcomes it delivers | Every part filled; inferences marked for you to confirm |
+| 2. Behaviour | Use cases with flows, business rules, a release plan and the journey | Every outcome delivered by a use case, every use case serving an outcome, Release 1 not empty |
+| 3. Data | Entities, external systems, what the product may do on its own | Every entity, system and rule serving a use case |
+| 4. Engineering | OpenSpec requirement specs, each citing the use cases and rules it implements | `openspec validate --strict` and more |
+| 5. Design and tasks | Technology decisions, and implementation tasks under each use case | Generated parts left intact |
+
+Each level runs in its own agent and follows the levels above it exactly. After each one, a script
+checks it and the agent fixes what's wrong before the next level starts, so a gap in the use cases
+doesn't silently turn into a gap in the requirements.
+
+The first four levels stay **technology-neutral**: no languages, frameworks or AI models, only what
+the product must do. A person who isn't a developer can read and sign them off. Technology choices
+come last, in `design.md`, where the team can see them as choices.
+
+`design.md` and `tasks.md` are written in two layers. A script writes what follows from the spec:
+the data model and its diagram, the systems, one task group per use case in release order. The AI
+adds what a script can't: the stack and architecture decisions, and the implementation tasks. When
+the spec changes, the script regenerates its layer and keeps the AI's, along with every ticked task.
+
+See [`examples/repair-cafe`](examples/repair-cafe): a one-page brief, and the spec `spec-draft`
+wrote from it.
+
+## spec-check
+
+Ask *"check the spec"*, or run the script yourself:
+
+```bash
+node scripts/specs.mjs check
+```
+
+It reports, level by level:
+
+- **Gaps:** a brief that doesn't say who it's for, a use case without a main flow, a rule cited but
+  never defined, a requirement without a scenario.
+- **Broken traces:** an outcome no use case delivers, an entity nothing uses.
+- **Named technologies** in the "what" (a database, a framework, an AI model).
+- **Generated files** that no longer match what they're generated from.
+
+Then it runs `openspec validate --strict`. The same files always give the same report, so it's
+safe in CI. Claude explains the report and offers to fix it.
+
 
 ---
 
@@ -95,6 +158,10 @@ A last pass on the diffs and warnings makes sure what lands in `specs/` is what 
 - Review that includes the people who know what the product should do, not only the people who
   write the code.
 
+In a project in the [product spec format](FORMAT.md), the change gets a **Product** tab with the
+brief, release plan, rules, entities and systems, and comments on them are addressed in
+`docs/product/`, then rebuilt and checked.
+
 ### Private by design
 
 - The page runs on `127.0.0.1` only and refuses requests made under any other host name.
@@ -107,23 +174,48 @@ A last pass on the diffs and warnings makes sure what lands in `specs/` is what 
 
 ## Install
 
-You need [Claude Code](https://claude.com/claude-code), Python 3.9 or later (standard library
-only, nothing to install), and a project with an `openspec/` folder. The `openspec` CLI is
-optional; with it, Claude validates its edits.
+You need [Claude Code](https://claude.com/claude-code), Node 20 or later (for `spec-draft` and
+`spec-check`; nothing to install) and Python 3.9 or later (for `spec-review`; standard library
+only). The [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) is optional: with it, every
+check also runs `openspec validate --strict`.
 
-```bash
-git clone https://github.com/<owner>/openspec-skills.git
-cp -R openspec-skills/skills/spec-review ~/.claude/skills/
+In Claude Code:
+
+```
+/plugin install openspec-skills --marketplace <owner>/openspec-skills
 ```
 
-Then, in any OpenSpec project, ask Claude Code:
+Then, in your project, ask:
 
-- *"Open the spec review"*, or *"Let me review the specs in the browser"*.
-- *"Address my review comments"* once you've commented.
-- *"Include archived changes"* to review past changes too.
-- *"Stop the spec review"* when you're done.
+- *"Draft the spec from docs/brief.pdf"* to write a new spec.
+- *"Check the spec"* after editing it.
+- *"Open the spec review"* to read and comment in the browser, then *"address my review
+  comments"*. Add *"include archived changes"* to review past changes too, and *"stop the spec
+  review"* when you're done.
 
-The page uses port 4321, or the next free one.
+## Choosing models
+
+The agents pick their own model, so a draft costs what each level needs and no more:
+
+| Work | Model | Effort | Why |
+| --- | --- | --- | --- |
+| Direction, use cases, business rules, release plan | Claude Opus 5.5 | high | Everything below follows from these. A vague outcome or a missing rule here turns into missing requirements and wrong code later. |
+| Data model, systems, requirement specs | Claude Sonnet 5.5 | medium | Mostly structured work that follows decided levels closely, and the check catches what it misses. |
+| Design decisions and implementation tasks | Claude Opus 5.5 | high | Architecture trade-offs, and reading an existing codebase. |
+| Addressing review comments | Your session's model | — | Sonnet 5.5 is fine for wording and local edits; switch to Opus 5.5 when a comment reshapes use cases or the direction. |
+| `spec-check`, `build`, the review page | None | — | Plain scripts. They cost nothing and give the same answer every time. |
+
+- **Long or messy sources** (a 60-page PRD, contradictory notes, several call transcripts):
+  run the session on **Claude Fable 5.2**, and change `model: opus` to `model: fable` in
+  `agents/spec-direction.md` and `agents/spec-behaviour.md`. It costs more, and it's worth it when
+  Opus misses the point of the document.
+- **Don't draft with Haiku.** It's fine for quick questions about a spec, but it loses the
+  thread between levels.
+- **What a draft costs:** the [`repair-cafe`](examples/repair-cafe) example (a one-page brief, 10 use
+  cases, 27 requirements, 162 tasks) took about 30 minutes and about $3.50 of API usage, all five
+  levels included.
+- **To spend less**, skip the design level and let the team write the decisions, or draft
+  levels 1 to 3 only and add the requirement specs later.
 
 ## Try it on the demo
 
@@ -142,6 +234,10 @@ proposal, spec and tasks change. `git checkout examples/toolshed` puts the demo 
 
 ## Roadmap
 
+- **`spec-update`**: change the direction or a use case and cascade the edit down the levels, keeping
+  identifiers and what still holds.
+- **`spec-book`**: the whole product spec as one readable page, with the use case map and diagrams.
+
 - **`spec-edit`**: click into a proposal, design, task list or spec delta and edit it in the
   page. Each save is written to the file and validated. The current specs stay read-only,
   because OpenSpec changes them only when you archive.
@@ -150,11 +246,18 @@ proposal, spec and tasks change. `git checkout examples/toolshed` puts the demo 
 
 ## Contributing
 
-Issues and pull requests are welcome. The server's tests run with the standard library:
+Issues and pull requests are welcome.
 
-```bash
-python3 -m unittest discover -s skills/spec-review/tests -v
-```
+- `scripts/specs.mjs` is generated from [`tooling/`](tooling); don't edit it directly. In `tooling/`, run
+  `npm install`, `npm test` and `npm run typecheck`, then `npm run build` to regenerate it, and commit
+  both.
+- The review server's tests use only the standard library:
+
+  ```bash
+  python3 -m unittest discover -s skills/spec-review/tests -v
+  ```
+- A change to [FORMAT.md](FORMAT.md) needs a matching change in `tooling/`. Its sample is checked
+  against what the scripts write.
 
 ## License
 
