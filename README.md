@@ -182,7 +182,7 @@ check also runs `openspec validate --strict`.
 In Claude Code:
 
 ```
-/plugin install openspec-skills --marketplace <owner>/openspec-skills
+/plugin install openspec-skills --marketplace baptistep/specdrivenbuild
 ```
 
 Then, in your project, ask:
