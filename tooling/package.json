@@ -1,0 +1,18 @@
+{
+  "name": "openspec-skills-tooling",
+  "private": true,
+  "type": "module",
+  "description": "Source of scripts/specs.mjs: reads, checks and regenerates product specs with no AI.",
+  "scripts": {
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=../scripts/specs.mjs --banner:js=\"// Generated from tooling/src by 'npm run build'. Do not edit.\"",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.0.0",
+    "@types/node": "^22",
+    "esbuild": "^0.25.0",
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  }
+}
