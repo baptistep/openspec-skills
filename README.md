@@ -212,7 +212,7 @@ The agents pick their own model, so a draft costs what each level needs and no m
 - **Don't draft with Haiku.** It's fine for quick questions about a spec, but it loses the
   thread between levels.
 - **What a draft costs:** the [`repair-cafe`](examples/repair-cafe) example (a one-page brief, 10 use
-  cases, 27 requirements, 162 tasks) took about 30 minutes and about $3.50 of API usage, all five
+  cases, 31 requirements, 162 tasks) took about 30 minutes and about $3.50 of API usage, all five
   levels included.
 - **To spend less**, skip the design level and let the team write the decisions, or draft
   levels 1 to 3 only and add the requirement specs later.
