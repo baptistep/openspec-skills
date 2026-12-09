@@ -126,6 +126,7 @@ nav .dot { color: var(--modified); font-size: 11px; font-weight: 600; align-self
 .new { font-size: 10px; font-weight: 700; color: var(--added); border: 1px solid currentColor;
   border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: middle; }
 .crumbs { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+h3.filehead { margin: 28px 0 6px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 12px 0 20px; flex-wrap: wrap; }
 .tabs a { padding: 6px 12px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
   display: flex; gap: 6px; align-items: center; font-size: 14px; }
@@ -351,7 +352,16 @@ function reqSections(md) {
   return { sections, renames };
 }
 
+// The change docs/product/ describes, in the product spec format (FORMAT.md); set by buildIndex
+let productChange = null;
+
 function classify(path) {
+  const product = path.match(/^docs\/product\/(?:(?:use-cases|work-in-progress)\/(UC-\d+)\b[^/]*|[^/]+)\.md$/);
+  if (product && productChange) {
+    return product[1]
+      ? { kind: "change", archived: false, change: productChange, tab: "use-cases", uc: product[1] }
+      : { kind: "change", archived: false, change: productChange, tab: "product" };
+  }
   const m = path.match(/^openspec\/changes\/(archive\/)?([^/]+)\/(.+)$/);
   if (m) {
     const spec = m[3].match(/^specs\/([^/]+)\/spec\.md$/);
@@ -367,10 +377,12 @@ function buildIndex(docs) {
   const files = new Map(), caps = new Map(), changes = [];
   const cap = name => caps.get(name) || caps.set(name, { name, current: null, touches: [], reqTouch: new Map() }).get(name);
   docs.specs.forEach(f => { files.set(f.path, f); cap(f.name).current = f; });
+  productChange = (docs.changes.find(c => (c.product || []).length) || {}).name || null;
 
   for (const [list, archived] of [[docs.changes, false], [docs.archived, true]]) {
     for (const c of list) {
-      const ch = { name: c.name, archived, files: {}, deltas: [] };
+      const ch = { name: c.name, archived, files: {}, deltas: [], product: c.product || [] };
+      ch.product.forEach(f => files.set(f.path, f));
       for (const f of c.files) {
         files.set(f.path, f);
         const info = classify(f.path);
@@ -515,7 +527,8 @@ function parseRoute() {
   if (parts[0] === "change") {
     const archived = parts[1] === "archive";
     const [name, tab, cap] = parts.slice(archived ? 2 : 1);
-    return { view: "change", archived, name, tab: tab || "proposal", cap };
+    const isProduct = !archived && name === productChange;
+    return { view: "change", archived, name, tab: tab || (isProduct ? "product" : "proposal"), cap };
   }
   return { view: "overview" };
 }
@@ -667,9 +680,11 @@ function capMap(ch, selected) {
 function renderChange(r) {
   const ch = state.index.changes.find(c => c.name === r.name && c.archived === r.archived);
   if (!ch) return `<p class="empty">Change not found: ${esc(r.name)}</p>`;
-  const tabs = ["proposal", "design", "specs", "tasks"].map(t => {
-    const has = t === "specs" ? ch.deltas.length : ch.files[t];
-    const n = t === "specs" ? openIn(p => ch.deltas.some(d => d.file.path === p)) : ch.files[t] ? openIn(p => p === ch.files[t].path) : 0;
+  const tabs = [...(ch.product.length ? ["product"] : []), "proposal", "design", "specs", "tasks"].map(t => {
+    const has = t === "specs" ? ch.deltas.length : t === "product" ? ch.product.length : ch.files[t];
+    const n = t === "specs" ? openIn(p => ch.deltas.some(d => d.file.path === p))
+      : t === "product" ? openIn(p => ch.product.some(f => f.path === p))
+      : ch.files[t] ? openIn(p => p === ch.files[t].path) : 0;
     const label = t[0].toUpperCase() + t.slice(1) + (t === "specs" ? ` (${ch.deltas.length})` : "");
     return `<a href="${changeRoute(ch, t)}" class="${r.tab === t ? "active" : ""} ${has ? "" : "off"}">${label}${countBadge(n)}</a>`;
   }).join("");
@@ -679,6 +694,9 @@ function renderChange(r) {
     const delta = ch.deltas.find(d => d.cap === cap);
     body = `<h3>Affected capabilities</h3>${capMap(ch, cap)}` +
       (delta ? renderFile(delta.file, deltaExtras(cap, delta)) : `<p class="empty">Pick a capability to review its delta.</p>`);
+  } else if (r.tab === "product") {
+    // docs/product/ is the source of truth: the brief, release plan, rules, entities, systems and autonomy rules
+    body = ch.product.map(f => `<h3 class="filehead">${esc(f.path)}</h3>${renderFile(f)}`).join("");
   } else {
     body = ch.files[r.tab] ? renderFile(ch.files[r.tab]) : `<p class="empty">No ${r.tab}.md in this change.</p>`;
   }

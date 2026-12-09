@@ -97,6 +97,42 @@ class CollectDocsTest(unittest.TestCase):
         self.assertEqual([u["id"] for u in docs["changes"][0]["use_cases"]], ["UC-02"])
 
 
+class ProductSpecTest(unittest.TestCase):
+    """docs/product/ (FORMAT.md) belongs to the change product.json names."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.openspec = make_project(self.root)
+        write(self.root, "docs/product/product.json", '{"formatVersion": 5, "change": "add-sso"}\n')
+        write(self.root, "docs/product/brief.md", "# Brief\n")
+        write(self.root, "docs/product/business-rules.md", "# Business Rules\n")
+        write(self.root, "docs/product/answers.md", "not a product doc\n")
+        write(self.root, "docs/product/use-cases/UC-03-reset.md", "# UC-03: Reset\n")
+        write(self.root, "docs/product/use-cases/diagram.md", "diagram\n")
+        write(self.root, "docs/product/work-in-progress/UC-04-audit.md", "# UC-04: Audit\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def change(self):
+        return rs.collect_docs(self.openspec, False)["changes"][0]
+
+    def test_product_docs_belong_to_the_named_change_in_format_order(self):
+        self.assertEqual([f["path"] for f in self.change()["product"]], ["docs/product/brief.md", "docs/product/business-rules.md"])
+
+    def test_product_use_cases_join_the_change_including_work_in_progress(self):
+        self.assertEqual([u["id"] for u in self.change()["use_cases"]], ["UC-02", "UC-03", "UC-04"])
+
+    def test_no_product_docs_when_product_json_names_no_existing_change(self):
+        write(self.root, "docs/product/product.json", '{"change": "gone"}\n')
+        self.assertEqual((self.change()["product"], [u["id"] for u in self.change()["use_cases"]]), ([], ["UC-02"]))
+
+    def test_damaged_product_json_is_ignored(self):
+        write(self.root, "docs/product/product.json", "{")
+        self.assertEqual(self.change()["product"], [])
+
+
 class FindOpenspecTest(unittest.TestCase):
     def test_found_from_a_subfolder(self):
         with tempfile.TemporaryDirectory() as tmp:

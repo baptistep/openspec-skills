@@ -22,6 +22,8 @@ ASSET_HTML = Path(__file__).resolve().parent.parent / "assets" / "review.html"
 CHANGE_FILE_ORDER = ["proposal.md", "design.md", "specs", "tasks.md"]
 VALID_STATUSES = {"open", "addressed", "resolved"}
 UC_FILE_RE = re.compile(r"^(UC-\d+)\b")
+# The product spec format (FORMAT.md): docs/product/ describes the product of the change product.json names
+PRODUCT_DOCS = ["brief.md", "releases.md", "business-rules.md", "entities.md", "systems.md", "autonomy.md"]
 
 write_lock = threading.Lock()
 
@@ -59,11 +61,13 @@ def change_files(change_dir: Path, openspec: Path):
     return files
 
 
-def use_case_files(change_dir: Path, openspec: Path):
-    # product-spec schema: one use-cases/UC-xx-<slug>.md per use case
+def use_case_files(change_dir: Path, openspec: Path, folders=("use-cases",)):
+    # one use-cases/UC-xx-<slug>.md per use case
     files = []
-    uc_dir = change_dir / "use-cases"
-    if uc_dir.is_dir():
+    for folder in folders:
+        uc_dir = change_dir / folder
+        if not uc_dir.is_dir():
+            continue
         for path in sorted(uc_dir.rglob("UC-*.md")):
             match = UC_FILE_RE.match(path.name)
             if match is None:
@@ -74,14 +78,33 @@ def use_case_files(change_dir: Path, openspec: Path):
     return files
 
 
+def product_spec(openspec: Path):
+    """The change docs/product/product.json names, with the product docs and use cases that belong to it."""
+    product_dir = openspec.parent / "docs" / "product"
+    try:
+        meta = json.loads((product_dir / "product.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    change = meta.get("change") if isinstance(meta, dict) else None
+    if not isinstance(change, str) or not (openspec / "changes" / change).is_dir():
+        return None
+    docs = [read_md(product_dir / name, openspec) for name in PRODUCT_DOCS if (product_dir / name).is_file()]
+    return {"change": change, "docs": docs, "use_cases": use_case_files(product_dir, openspec, ("use-cases", "work-in-progress"))}
+
+
 def collect_docs(openspec: Path, include_archive: bool):
     changes_dir = openspec / "changes"
     changes, archived, baseline = [], [], {}
+    product = product_spec(openspec)
     if changes_dir.is_dir():
         for d in sorted(p for p in changes_dir.iterdir() if p.is_dir()):
             if d.name == "archive":
                 continue
-            changes.append({"name": d.name, "files": change_files(d, openspec), "use_cases": use_case_files(d, openspec)})
+            change = {"name": d.name, "files": change_files(d, openspec), "use_cases": use_case_files(d, openspec), "product": []}
+            if product and product["change"] == d.name:
+                change["product"] = product["docs"]
+                change["use_cases"] += product["use_cases"]
+            changes.append(change)
         archive_dir = changes_dir / "archive"
         archive = sorted(p for p in archive_dir.iterdir() if p.is_dir()) if archive_dir.is_dir() else []
         # Archiving doesn't merge use cases into specs/, so the latest archived copy is the current version
