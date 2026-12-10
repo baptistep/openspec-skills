@@ -1,13 +1,15 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { LEVELS, build, check, init, loadProject, type Level } from "./project";
+import { describeLost } from "./lost";
 import { changeDir } from "./what/serialize";
 
 const USAGE = `Usage: node specs.mjs <command> [options]
 
 Commands:
   init <change-name>   Start a spec: every file of the format, empty, with its headings
-  build                Rewrite the generated parts from docs/product/ and the requirement specs
+  build                Rewrite the generated parts from docs/product/ and the requirement specs;
+                       refuses when it would drop text it can't place (--force drops it)
   check                Report gaps, named technologies, broken traces and out-of-date files
 
 Options:
@@ -64,10 +66,10 @@ function main(argv: string[]): number {
   }
 
   if (command === "build") {
-    const result = build(root);
+    const result = build(root, { force: args.includes("--force") });
     if ("error" in result) {
       console.error(result.error);
-      return 2;
+      return result.lost ? 1 : 2;
     }
     for (const p of result.written) console.log(`wrote ${p}`);
     for (const p of result.removed) console.log(`removed ${p}`);
@@ -89,7 +91,7 @@ function main(argv: string[]): number {
     }
     const report = check(loaded, level);
     const validation = level === "engineering" && !args.includes("--no-validate") && report.stale.length === 0 ? validate(root, loaded.what.changeName) : null;
-    const ok = report.problems.length === 0 && report.stale.length === 0 && (validation?.ok ?? true);
+    const ok = report.problems.length === 0 && report.stale.length === 0 && report.lost.length === 0 && (validation?.ok ?? true);
     if (args.includes("--json")) {
       console.log(JSON.stringify({ ok, change: loaded.what.changeName, ...report, validate: validation }, null, 2));
       return ok ? 0 : 1;
@@ -98,7 +100,10 @@ function main(argv: string[]): number {
       const mine = report.problems.filter((p) => p.level === l);
       if (mine.length) console.log(`\n${l}:\n${mine.map((p) => `  - ${p.where}: ${p.message}`).join("\n")}`);
     }
-    if (report.stale.length) console.log(`\nOut of date (run build): ${report.stale.join(", ")}`);
+    if (report.lost.length) {
+      console.log(`\nText build would drop, because it is outside the sections the format reads (move it into one, or delete it, before running build):\n${describeLost(report.lost)}`);
+    }
+    if (report.stale.length) console.log(`\nOut of date (${report.lost.length ? "run build once the text above is placed" : "run build"}): ${report.stale.join(", ")}`);
     if (validation && !validation.ok) console.log(`\nopenspec validate ${loaded.what.changeName} --strict failed:\n${validation.output}`);
     if (level === "engineering" && validation === null && !args.includes("--no-validate") && report.stale.length === 0) {
       console.log(`\nThe openspec CLI isn't installed, so ${changeDir(loaded.what)} wasn't validated.`);

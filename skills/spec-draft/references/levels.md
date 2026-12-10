@@ -6,7 +6,7 @@ Every file already exists with its headings (`specs.mjs init` creates them). Rep
 
 After writing a level, run `specs.mjs build`, then `specs.mjs check --level <level>`, from the project folder. `specs.mjs` is in the plugin's `scripts/` folder; the agent or skill you're running gives its full path.
 
-`build` regenerates the derived files (diagrams, folded requirements, design, tasks) and normalises what you wrote, so read a file again before editing it after a build.
+`build` regenerates the derived files (diagrams, folded requirements, design, tasks) and normalises what you wrote, so read a file again before editing it after a build. If it refuses because it would drop text, that text is outside the sections the format reads: move it into one (or into a scenario of its own), then build again. Never use `--force` to get past it.
 
 ## 1. direction
 

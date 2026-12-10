@@ -8,121 +8,6 @@ import path2 from "node:path";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-// src/merge.ts
-function splitSections(markdown) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const sections2 = [];
-  let title = "";
-  let current = null;
-  let inFence = false;
-  for (const line of lines) {
-    if (/^(```|~~~)/.test(line)) inFence = !inFence;
-    if (!inFence && line.startsWith("## ")) {
-      if (current) sections2.push(current);
-      current = { heading: line.slice(3).trim(), body: "" };
-    } else if (current) {
-      current.body += `${line}
-`;
-    } else if (line.startsWith("# ")) {
-      title = line;
-    }
-  }
-  if (current) sections2.push(current);
-  return { title, sections: sections2.map((s) => ({ ...s, body: s.body.trim() })) };
-}
-var DECISIONS = "Decisions";
-function mergeDesign(generated, existing) {
-  if (!existing?.trim()) return generated;
-  const fresh = splitSections(generated);
-  const old = splitSections(existing);
-  const known = new Set(fresh.sections.map((s) => s.heading.toLowerCase()));
-  const extra = old.sections.filter((s) => !known.has(s.heading.toLowerCase()));
-  const oldDecisions = old.sections.find((s) => s.heading.toLowerCase() === DECISIONS.toLowerCase());
-  const out = [];
-  for (const s of fresh.sections) {
-    if (s.heading === DECISIONS) {
-      out.push(...extra);
-      out.push(oldDecisions?.body ? { heading: s.heading, body: oldDecisions.body } : s);
-    } else {
-      out.push(s);
-    }
-  }
-  if (!fresh.sections.some((s) => s.heading === DECISIONS)) out.push(...extra);
-  return `${fresh.title}
-
-${out.map((s) => `## ${s.heading}
-
-${s.body}`).join("\n\n")}
-`;
-}
-var GROUP = /^## (?:\d+\.\s*)?(.*)$/;
-var TASK = /^- \[( |x|X)\]\s*(?:\d+(?:\.\d+)*\.?\s+)?(.*)$/;
-var keyOf = (title) => /^(UC-\d+):/.exec(title)?.[1] ?? title.trim().toLowerCase();
-function parseTasks(markdown) {
-  const groups = [];
-  let title = "";
-  let group = null;
-  for (const line of markdown.replace(/\r\n/g, "\n").split("\n")) {
-    const heading = GROUP.exec(line);
-    if (heading) {
-      group = { key: keyOf(heading[1]), title: heading[1].trim(), tasks: [], intro: [] };
-      groups.push(group);
-      continue;
-    }
-    if (!group) {
-      if (line.startsWith("# ")) title = line;
-      continue;
-    }
-    const task = TASK.exec(line);
-    if (task) group.tasks.push({ checked: task[1] !== " ", text: task[2].trim(), more: [] });
-    else if (line.trim() && group.tasks.length) group.tasks[group.tasks.length - 1].more.push(line);
-    else if (line.trim()) group.intro.push(line);
-  }
-  return { title, groups };
-}
-var sameTask = (a, b) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-function mergeTasks(generated, existing) {
-  if (!existing?.trim()) return { markdown: generated, dropped: [] };
-  const fresh = parseTasks(generated);
-  const old = parseTasks(existing);
-  const freshKeys = new Set(fresh.groups.map((g) => g.key));
-  const dropped = [];
-  const merged = fresh.groups.map((g) => {
-    const before = old.groups.find((o) => o.key === g.key);
-    if (!before) return g;
-    const tasks = g.tasks.map((t) => {
-      const match = before.tasks.find((o) => sameTask(o.text, t.text));
-      return match ? { ...t, checked: match.checked, more: match.more } : t;
-    });
-    const added = before.tasks.filter((o) => !g.tasks.some((t) => sameTask(o.text, t.text)) && !isGenerated(o.text));
-    return { ...g, intro: before.intro, tasks: [...tasks, ...added] };
-  });
-  const custom = old.groups.filter((o) => !freshKeys.has(o.key) && !/^UC-\d+$/.test(o.key));
-  for (const o of old.groups.filter((o2) => !freshKeys.has(o2.key) && /^UC-\d+$/.test(o2.key))) {
-    dropped.push(...o.tasks.filter((t) => !isGenerated(t.text)).map((t) => `${o.title}: ${t.text}`));
-  }
-  const checksAt = merged.findIndex((g) => g.key === "checks");
-  const at = checksAt === -1 ? merged.length : checksAt;
-  merged.splice(at, 0, ...custom);
-  const body = merged.map((g, i) => {
-    const n = i + 1;
-    const intro = g.intro.length ? `${g.intro.join("\n")}
-
-` : "";
-    const tasks = g.tasks.map((t, j) => [`- [${t.checked ? "x" : " "}] ${n}.${j + 1} ${t.text}`, ...t.more].join("\n")).join("\n");
-    return `## ${n}. ${g.title}
-
-${intro}${tasks}`;
-  }).join("\n\n");
-  return { markdown: `${fresh.title}
-
-${body}
-`, dropped };
-}
-function isGenerated(text2) {
-  return /^Implement ".*" \([a-z0-9-]+\) and verify its scenarios pass as tests$/.test(text2) || /^Enforce BR-\d+ where UC-\d+ applies it and verify a test named after BR-\d+ passes$/.test(text2) || /^Verify the UC-\d+ main flow end to end$/.test(text2) || /^Run `openspec validate \S+ --strict` and verify it passes$/.test(text2);
-}
-
 // src/what/plan.ts
 var isConfirmed = (u) => u.status === "core" || u.status === "optional" || u.status === "later";
 var confirmedWhat = (what) => ({ ...what, useCases: what.useCases.filter(isConfirmed) });
@@ -189,220 +74,6 @@ function applyDeletions(what) {
     brief: { ...what.brief, nonGoals },
     useCases: what.useCases.filter((u) => !gone.has(u.id)).map((u) => u.dependsOn.some((d) => gone.has(d)) ? { ...u, dependsOn: u.dependsOn.filter((d) => !gone.has(d)) } : u)
   };
-}
-
-// src/what/types.ts
-var WHAT_FORMAT_VERSION = 5;
-var SCHEMA_NAME = "spec-driven";
-var SCHEMA_VERSION = 3;
-var EFFECT_LABELS = {
-  answers: "answers",
-  drafts: "drafts for a person to approve",
-  acts: "acts on its own"
-};
-var describeAi = (product) => product.ai ? `Uses AI that ${EFFECT_LABELS[product.ai.effect]}` : "";
-var PRODUCT_KIND_LABELS = {
-  internal: "Internal tool, for our own team.",
-  customers: "Product for customers."
-};
-var DIRECTION_PARTS = ["forWhom", "problem", "successMeasures", "valueProp", "currentSituation", "whyUs", "stakeholders", "vision"];
-var SYSTEM_ROLES = ["starts", "knowledge", "acts", "sign-in", "payments", "other"];
-var SYSTEM_ROLE_LABELS = {
-  starts: "Where it starts",
-  knowledge: "Where knowledge lives",
-  acts: "Where it acts",
-  "sign-in": "Sign-in",
-  payments: "Payments",
-  other: "Other system"
-};
-var USE_CASE_STATUSES = ["core", "optional", "later", "toConfirm", "toDelete"];
-var USE_CASE_STATUS_LABELS = {
-  core: "Core",
-  optional: "Optional",
-  later: "Later",
-  toConfirm: "To confirm",
-  toDelete: "To delete"
-};
-var AUTONOMY_LEVELS = ["alone", "approval", "never"];
-var AUTONOMY_LEVEL_LABELS = {
-  alone: "On its own",
-  approval: "After a person approves",
-  never: "Never"
-};
-var needsAutonomyRules = (product) => product.ai?.effect === "drafts" || product.ai?.effect === "acts";
-
-// src/what/completeness.ts
-var REQUIREMENT_MAX_CHARS = 500;
-var PURPOSE_MIN_CHARS = 50;
-var blank = (value) => value.trim().length === 0;
-var sentenceCount = (text2) => blank(text2) ? 0 : text2.trim().split(/(?<=[.!?])\s+(?=\S)/).length;
-var sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-var issuesAt = (location, checks) => checks.filter(([failed]) => failed).map(([, message]) => ({ message, location }));
-function briefIssues(what) {
-  return issuesAt({ section: "brief" }, [
-    [blank(what.brief.forWhom), "Say who the product is for."],
-    [blank(what.brief.valueProp), "Say why people would choose it over what they do today."]
-  ]);
-}
-function releaseIssues(what) {
-  const plan = confirmedWhat(what);
-  const first = what.releases[0];
-  if (plan.useCases.length === 0 || first && plan.useCases.some((u) => u.release === first.id)) return [];
-  return [{ message: "The next release is empty: plan at least one confirmed use case in Release 1.", location: { section: "map" } }];
-}
-function proposalIssues(what) {
-  return issuesAt({ section: "proposal" }, [
-    [blank(what.proposal.title), "The project needs a name."],
-    [blank(what.proposal.why), "Explain why this agent is needed."],
-    [what.proposal.whatChanges.length === 0, "List at least one thing the product will make possible."],
-    [sentenceCount(what.proposal.vision) > 1, "Write the vision as one sentence that says who is better off and how."]
-  ]);
-}
-function issuesInUseCases(full) {
-  const what = confirmedWhat(full);
-  const ruleIds = new Set(what.businessRules.map((r) => r.id));
-  const issues = [];
-  if (what.useCases.length === 0) {
-    issues.push({ message: full.useCases.length ? "Confirm at least one use case." : "Add at least one use case.", location: full.useCases.length ? { section: "map" } : { section: "proposal" } });
-  }
-  for (const u of what.useCases) {
-    const at = { section: "useCase", id: u.id };
-    if (blank(u.name)) issues.push({ message: `${u.id} needs a name.`, location: at });
-    if (blank(u.primaryActor)) issues.push({ message: `${u.id} has no primary actor: say who starts it.`, location: at });
-    if (u.mainFlow.length === 0) issues.push({ message: `${u.id} has no main flow: add at least one step.`, location: at });
-    for (const ruleId of u.businessRules) {
-      if (!ruleIds.has(ruleId)) {
-        issues.push({ message: `${u.id} refers to ${ruleId}, which doesn't exist.`, location: at });
-      }
-    }
-    for (const entity of u.entities) {
-      if (!what.entities.some((e) => sameName(e.name, entity))) {
-        issues.push({ message: `${u.id} uses "${entity}", which isn't in the entity model.`, location: at });
-      }
-    }
-  }
-  return issues;
-}
-function ruleIssues(what) {
-  return what.businessRules.flatMap(
-    (r) => issuesAt({ section: "businessRule", id: r.id }, [
-      [blank(r.name), `${r.id} needs a short name.`],
-      [blank(r.text), `${r.id} needs a description of the rule.`]
-    ])
-  );
-}
-function entityIssues(what) {
-  const issues = [];
-  what.entities.forEach((e, index) => {
-    const at = { section: "entity", name: e.name };
-    if (blank(e.name)) issues.push({ message: `Entity #${index + 1} needs a name.`, location: at });
-    else if (sameName(e.name, "Relationships")) {
-      issues.push({ message: `"Relationships" is reserved; rename this entity.`, location: at });
-    } else if (what.entities.findIndex((other) => sameName(other.name, e.name)) !== index) {
-      issues.push({ message: `There are two entities named "${e.name}".`, location: at });
-    }
-  });
-  for (const r of what.relationships) {
-    for (const end of [r.from, r.to]) {
-      if (!what.entities.some((e) => sameName(e.name, end))) {
-        issues.push({
-          message: `A relationship uses "${end}", which isn't in the entity model.`,
-          location: { section: "relationships" }
-        });
-      }
-    }
-  }
-  return issues;
-}
-function systemIssues(what) {
-  return what.systems.flatMap((s, index) => {
-    const label = blank(s.name) ? `System #${index + 1}` : `"${s.name}"`;
-    return issuesAt({ section: "system", index }, [
-      [blank(s.name), `${label} needs a name.`],
-      [blank(s.needs), `Say what the product needs from ${label}.`]
-    ]);
-  });
-}
-function autonomyIssues(what) {
-  const at = { section: "autonomy" };
-  if (!needsAutonomyRules(what.product)) {
-    return issuesAt(at, [
-      [
-        what.autonomyRules.length > 0,
-        "This product takes no actions in other systems, so its autonomy rules aren't used. Remove them, or change how far it goes."
-      ]
-    ]);
-  }
-  const mentions = (name) => what.autonomyRules.some((r) => sameName(r.system, name) || r.action.toLowerCase().includes(name.trim().toLowerCase()));
-  return [
-    ...issuesAt(at, [[what.autonomyRules.length === 0, "This product drafts or acts: add at least one autonomy rule."]]),
-    ...what.autonomyRules.flatMap(
-      (r) => issuesAt(at, [
-        [blank(r.action), `${r.id} needs an action.`],
-        [blank(r.system), `${r.id} needs the system the action happens in.`]
-      ])
-    ),
-    ...what.systems.filter((s) => s.role === "acts" && !blank(s.name) && !mentions(s.name)).map((s) => ({ message: `No autonomy rule mentions "${s.name}", where the product acts.`, location: at }))
-  ];
-}
-function capabilityIssues(what) {
-  const issues = [];
-  if (what.capabilities.length === 0) {
-    issues.push({ message: "Add at least one requirement spec.", location: { section: "proposal" } });
-  }
-  for (const c of what.capabilities) {
-    const at = { section: "capability", id: c.id };
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.id)) {
-      issues.push({ message: `"${c.id}" must use lowercase words separated by dashes.`, location: at });
-    }
-    if (c.purpose.trim().length < PURPOSE_MIN_CHARS) {
-      issues.push({ message: `Describe what "${c.id}" is for in at least ${PURPOSE_MIN_CHARS} characters.`, location: at });
-    }
-    if (c.requirements.length === 0) {
-      issues.push({ message: `"${c.id}" has no requirements.`, location: at });
-    }
-    c.requirements.forEach((req, index) => {
-      const label = blank(req.name) ? `Requirement #${index + 1}` : `"${req.name}"`;
-      const where = { ...at, requirement: req.name };
-      if (blank(req.name)) issues.push({ message: `${label} in "${c.id}" needs a name.`, location: where });
-      else if (c.requirements.findIndex((other) => sameName(other.name, req.name)) !== index) {
-        issues.push({ message: `${label} appears twice in "${c.id}".`, location: where });
-      }
-      if (!/\b(SHALL|MUST)\b/.test(req.text)) {
-        issues.push({ message: `${label} must say what the product SHALL or MUST do.`, location: where });
-      }
-      if (req.text.length > REQUIREMENT_MAX_CHARS) {
-        issues.push({
-          message: `${label} is longer than ${REQUIREMENT_MAX_CHARS} characters; split it or move details into scenarios.`,
-          location: where
-        });
-      }
-      if (req.scenarios.length === 0) {
-        issues.push({ message: `${label} needs at least one scenario.`, location: where });
-      }
-      req.scenarios.forEach((s, sIndex) => {
-        const sLabel = blank(s.name) ? `scenario #${sIndex + 1}` : `scenario "${s.name}"`;
-        if (blank(s.name)) issues.push({ message: `In ${label}, ${sLabel} needs a name.`, location: where });
-        if (blank(s.when)) issues.push({ message: `In ${label}, ${sLabel} needs a WHEN.`, location: where });
-        if (blank(s.then)) issues.push({ message: `In ${label}, ${sLabel} needs a THEN.`, location: where });
-      });
-    });
-  }
-  return issues;
-}
-function checkCompleteness(what) {
-  const issues = [
-    ...briefIssues(what),
-    ...proposalIssues(what),
-    ...issuesInUseCases(what),
-    ...releaseIssues(what),
-    ...ruleIssues(what),
-    ...entityIssues(what),
-    ...systemIssues(what),
-    ...autonomyIssues(what),
-    ...capabilityIssues(what)
-  ];
-  return { complete: issues.length === 0, issues };
 }
 
 // src/what/ids.ts
@@ -519,6 +190,46 @@ function foldedCapabilities(full) {
   }
   return capabilities;
 }
+
+// src/what/types.ts
+var WHAT_FORMAT_VERSION = 5;
+var SCHEMA_NAME = "spec-driven";
+var SCHEMA_VERSION = 3;
+var EFFECT_LABELS = {
+  answers: "answers",
+  drafts: "drafts for a person to approve",
+  acts: "acts on its own"
+};
+var describeAi = (product) => product.ai ? `Uses AI that ${EFFECT_LABELS[product.ai.effect]}` : "";
+var PRODUCT_KIND_LABELS = {
+  internal: "Internal tool, for our own team.",
+  customers: "Product for customers."
+};
+var DIRECTION_PARTS = ["forWhom", "problem", "successMeasures", "valueProp", "currentSituation", "whyUs", "stakeholders", "vision"];
+var SYSTEM_ROLES = ["starts", "knowledge", "acts", "sign-in", "payments", "other"];
+var SYSTEM_ROLE_LABELS = {
+  starts: "Where it starts",
+  knowledge: "Where knowledge lives",
+  acts: "Where it acts",
+  "sign-in": "Sign-in",
+  payments: "Payments",
+  other: "Other system"
+};
+var USE_CASE_STATUSES = ["core", "optional", "later", "toConfirm", "toDelete"];
+var USE_CASE_STATUS_LABELS = {
+  core: "Core",
+  optional: "Optional",
+  later: "Later",
+  toConfirm: "To confirm",
+  toDelete: "To delete"
+};
+var AUTONOMY_LEVELS = ["alone", "approval", "never"];
+var AUTONOMY_LEVEL_LABELS = {
+  alone: "On its own",
+  approval: "After a person approves",
+  never: "Never"
+};
+var needsAutonomyRules = (product) => product.ai?.effect === "drafts" || product.ai?.effect === "acts";
 
 // src/what/design.ts
 var cell = (text2) => oneLine(text2).replace(/\|/g, "\\|") || "-";
@@ -967,6 +678,356 @@ function serializeWhat(what) {
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+// src/lost.ts
+function lostLines(before, after, changeDir2) {
+  const lost = [];
+  for (const [file, content] of Object.entries(before)) {
+    if (!isEditedByPeople(file, changeDir2)) continue;
+    const rewritten = rewrittenAs(file, content, after);
+    if (rewritten === void 0 || rewritten === content) continue;
+    const kept = flatten(rewritten);
+    for (const { line, text: text2 } of authoredLines(file, content)) {
+      if (!kept.includes(normalize(text2))) lost.push({ file, line, text: text2.trim() });
+    }
+  }
+  return lost;
+}
+function isEditedByPeople(file, changeDir2) {
+  if (file.startsWith(`${PRODUCT_DIR}/`)) return file.endsWith(".md") && file !== `${PRODUCT_DIR}/use-cases/diagram.md`;
+  if (file === `${changeDir2}/proposal.md`) return true;
+  const capability = new RegExp(`^${escaped(changeDir2)}/specs/([^/]+)/spec\\.md$`).exec(file)?.[1];
+  return !!capability && capability !== BUSINESS_RULES_CAPABILITY && capability !== USE_CASES_CAPABILITY;
+}
+function rewrittenAs(file, content, after) {
+  const useCase = /^# (UC-\d+):/m.exec(content)?.[1];
+  if (!useCase || !/\/(use-cases|work-in-progress)\//.test(file)) return after[file];
+  return Object.entries(after).find(([p, c]) => /\/(use-cases|work-in-progress)\/UC-\d+[^/]*\.md$/.test(p) && c.startsWith(`# ${useCase}:`))?.[1];
+}
+function authoredLines(file, content) {
+  const generatedSections = file.endsWith("/proposal.md") ? ["## Capabilities", "## Releases"] : [];
+  const result = [];
+  let inFence = false;
+  let skipUntil = null;
+  content.split(/\r?\n/).forEach((text2, i) => {
+    if (/^\s*```/.test(text2)) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence) return;
+    if (skipUntil) {
+      if (!skipUntil.test(text2)) return;
+      skipUntil = null;
+    }
+    if (generatedSections.some((h) => text2.trim() === h)) {
+      skipUntil = /^## /;
+      return;
+    }
+    const requirement = /^### Requirement:\s*(.*)$/.exec(text2);
+    if (requirement && FOLDED_REQUIREMENT.test(requirement[1])) {
+      skipUntil = /^#{2,3} /;
+      return;
+    }
+    if (file === `${PRODUCT_DIR}/releases.md` && /^\s*[-*]\s+UC-\d+:/.test(text2)) return;
+    const normalized = normalize(text2);
+    if (!normalized || normalized.startsWith("_none._")) return;
+    result.push({ line: i + 1, text: text2 });
+  });
+  return result;
+}
+var normalize = (line) => line.replace(/^\s*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)/, "").replace(/\\#/g, "#").replace(/\s+/g, " ").trim().toLowerCase();
+var flatten = (content) => content.split(/\r?\n/).map(normalize).join(" ");
+var escaped = (text2) => text2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var describeLost = (lost) => lost.map((l) => `  ${l.file}:${l.line}: ${l.text}`).join("\n");
+
+// src/merge.ts
+function splitSections(markdown) {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const sections2 = [];
+  let title = "";
+  let current = null;
+  let inFence = false;
+  for (const line of lines) {
+    if (/^(```|~~~)/.test(line)) inFence = !inFence;
+    if (!inFence && line.startsWith("## ")) {
+      if (current) sections2.push(current);
+      current = { heading: line.slice(3).trim(), body: "" };
+    } else if (current) {
+      current.body += `${line}
+`;
+    } else if (line.startsWith("# ")) {
+      title = line;
+    }
+  }
+  if (current) sections2.push(current);
+  return { title, sections: sections2.map((s) => ({ ...s, body: s.body.trim() })) };
+}
+var DECISIONS = "Decisions";
+function mergeDesign(generated, existing) {
+  if (!existing?.trim()) return generated;
+  const fresh = splitSections(generated);
+  const old = splitSections(existing);
+  const known = new Set(fresh.sections.map((s) => s.heading.toLowerCase()));
+  const extra = old.sections.filter((s) => !known.has(s.heading.toLowerCase()));
+  const oldDecisions = old.sections.find((s) => s.heading.toLowerCase() === DECISIONS.toLowerCase());
+  const out = [];
+  for (const s of fresh.sections) {
+    if (s.heading === DECISIONS) {
+      out.push(...extra);
+      out.push(oldDecisions?.body ? { heading: s.heading, body: oldDecisions.body } : s);
+    } else {
+      out.push(s);
+    }
+  }
+  if (!fresh.sections.some((s) => s.heading === DECISIONS)) out.push(...extra);
+  return `${fresh.title}
+
+${out.map((s) => `## ${s.heading}
+
+${s.body}`).join("\n\n")}
+`;
+}
+var GROUP = /^## (?:\d+\.\s*)?(.*)$/;
+var TASK = /^- \[( |x|X)\]\s*(?:\d+(?:\.\d+)*\.?\s+)?(.*)$/;
+var keyOf = (title) => /^(UC-\d+):/.exec(title)?.[1] ?? title.trim().toLowerCase();
+function parseTasks(markdown) {
+  const groups = [];
+  let title = "";
+  let group = null;
+  for (const line of markdown.replace(/\r\n/g, "\n").split("\n")) {
+    const heading = GROUP.exec(line);
+    if (heading) {
+      group = { key: keyOf(heading[1]), title: heading[1].trim(), tasks: [], intro: [] };
+      groups.push(group);
+      continue;
+    }
+    if (!group) {
+      if (line.startsWith("# ")) title = line;
+      continue;
+    }
+    const task = TASK.exec(line);
+    if (task) group.tasks.push({ checked: task[1] !== " ", text: task[2].trim(), more: [] });
+    else if (line.trim() && group.tasks.length) group.tasks[group.tasks.length - 1].more.push(line);
+    else if (line.trim()) group.intro.push(line);
+  }
+  return { title, groups };
+}
+var sameTask = (a, b) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+function mergeTasks(generated, existing) {
+  if (!existing?.trim()) return { markdown: generated, dropped: [] };
+  const fresh = parseTasks(generated);
+  const old = parseTasks(existing);
+  const freshKeys = new Set(fresh.groups.map((g) => g.key));
+  const dropped = [];
+  const merged = fresh.groups.map((g) => {
+    const before = old.groups.find((o) => o.key === g.key);
+    if (!before) return g;
+    const tasks = g.tasks.map((t) => {
+      const match = before.tasks.find((o) => sameTask(o.text, t.text));
+      return match ? { ...t, checked: match.checked, more: match.more } : t;
+    });
+    const added = before.tasks.filter((o) => !g.tasks.some((t) => sameTask(o.text, t.text)) && !isGenerated(o.text));
+    return { ...g, intro: before.intro, tasks: [...tasks, ...added] };
+  });
+  const custom = old.groups.filter((o) => !freshKeys.has(o.key) && !/^UC-\d+$/.test(o.key));
+  for (const o of old.groups.filter((o2) => !freshKeys.has(o2.key) && /^UC-\d+$/.test(o2.key))) {
+    dropped.push(...o.tasks.filter((t) => !isGenerated(t.text)).map((t) => `${o.title}: ${t.text}`));
+  }
+  const checksAt = merged.findIndex((g) => g.key === "checks");
+  const at = checksAt === -1 ? merged.length : checksAt;
+  merged.splice(at, 0, ...custom);
+  const body = merged.map((g, i) => {
+    const n = i + 1;
+    const intro = g.intro.length ? `${g.intro.join("\n")}
+
+` : "";
+    const tasks = g.tasks.map((t, j) => [`- [${t.checked ? "x" : " "}] ${n}.${j + 1} ${t.text}`, ...t.more].join("\n")).join("\n");
+    return `## ${n}. ${g.title}
+
+${intro}${tasks}`;
+  }).join("\n\n");
+  return { markdown: `${fresh.title}
+
+${body}
+`, dropped };
+}
+function isGenerated(text2) {
+  return /^Implement ".*" \([a-z0-9-]+\) and verify its scenarios pass as tests$/.test(text2) || /^Enforce BR-\d+ where UC-\d+ applies it and verify a test named after BR-\d+ passes$/.test(text2) || /^Verify the UC-\d+ main flow end to end$/.test(text2) || /^Run `openspec validate \S+ --strict` and verify it passes$/.test(text2);
+}
+
+// src/what/completeness.ts
+var REQUIREMENT_MAX_CHARS = 500;
+var PURPOSE_MIN_CHARS = 50;
+var blank = (value) => value.trim().length === 0;
+var sentenceCount = (text2) => blank(text2) ? 0 : text2.trim().split(/(?<=[.!?])\s+(?=\S)/).length;
+var sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+var issuesAt = (location, checks) => checks.filter(([failed]) => failed).map(([, message]) => ({ message, location }));
+function briefIssues(what) {
+  return issuesAt({ section: "brief" }, [
+    [blank(what.brief.forWhom), "Say who the product is for."],
+    [blank(what.brief.valueProp), "Say why people would choose it over what they do today."]
+  ]);
+}
+function releaseIssues(what) {
+  const plan = confirmedWhat(what);
+  const first = what.releases[0];
+  if (plan.useCases.length === 0 || first && plan.useCases.some((u) => u.release === first.id)) return [];
+  return [{ message: "The next release is empty: plan at least one confirmed use case in Release 1.", location: { section: "map" } }];
+}
+function proposalIssues(what) {
+  return issuesAt({ section: "proposal" }, [
+    [blank(what.proposal.title), "The project needs a name."],
+    [blank(what.proposal.why), "Explain why this agent is needed."],
+    [what.proposal.whatChanges.length === 0, "List at least one thing the product will make possible."],
+    [sentenceCount(what.proposal.vision) > 1, "Write the vision as one sentence that says who is better off and how."]
+  ]);
+}
+function issuesInUseCases(full) {
+  const what = confirmedWhat(full);
+  const ruleIds = new Set(what.businessRules.map((r) => r.id));
+  const issues = [];
+  if (what.useCases.length === 0) {
+    issues.push({ message: full.useCases.length ? "Confirm at least one use case." : "Add at least one use case.", location: full.useCases.length ? { section: "map" } : { section: "proposal" } });
+  }
+  for (const u of what.useCases) {
+    const at = { section: "useCase", id: u.id };
+    if (blank(u.name)) issues.push({ message: `${u.id} needs a name.`, location: at });
+    if (blank(u.primaryActor)) issues.push({ message: `${u.id} has no primary actor: say who starts it.`, location: at });
+    if (u.mainFlow.length === 0) issues.push({ message: `${u.id} has no main flow: add at least one step.`, location: at });
+    for (const ruleId of u.businessRules) {
+      if (!ruleIds.has(ruleId)) {
+        issues.push({ message: `${u.id} refers to ${ruleId}, which doesn't exist.`, location: at });
+      }
+    }
+    for (const entity of u.entities) {
+      if (!what.entities.some((e) => sameName(e.name, entity))) {
+        issues.push({ message: `${u.id} uses "${entity}", which isn't in the entity model.`, location: at });
+      }
+    }
+  }
+  return issues;
+}
+function ruleIssues(what) {
+  return what.businessRules.flatMap(
+    (r) => issuesAt({ section: "businessRule", id: r.id }, [
+      [blank(r.name), `${r.id} needs a short name.`],
+      [blank(r.text), `${r.id} needs a description of the rule.`]
+    ])
+  );
+}
+function entityIssues(what) {
+  const issues = [];
+  what.entities.forEach((e, index) => {
+    const at = { section: "entity", name: e.name };
+    if (blank(e.name)) issues.push({ message: `Entity #${index + 1} needs a name.`, location: at });
+    else if (sameName(e.name, "Relationships")) {
+      issues.push({ message: `"Relationships" is reserved; rename this entity.`, location: at });
+    } else if (what.entities.findIndex((other) => sameName(other.name, e.name)) !== index) {
+      issues.push({ message: `There are two entities named "${e.name}".`, location: at });
+    }
+  });
+  for (const r of what.relationships) {
+    for (const end of [r.from, r.to]) {
+      if (!what.entities.some((e) => sameName(e.name, end))) {
+        issues.push({
+          message: `A relationship uses "${end}", which isn't in the entity model.`,
+          location: { section: "relationships" }
+        });
+      }
+    }
+  }
+  return issues;
+}
+function systemIssues(what) {
+  return what.systems.flatMap((s, index) => {
+    const label = blank(s.name) ? `System #${index + 1}` : `"${s.name}"`;
+    return issuesAt({ section: "system", index }, [
+      [blank(s.name), `${label} needs a name.`],
+      [blank(s.needs), `Say what the product needs from ${label}.`]
+    ]);
+  });
+}
+function autonomyIssues(what) {
+  const at = { section: "autonomy" };
+  if (!needsAutonomyRules(what.product)) {
+    return issuesAt(at, [
+      [
+        what.autonomyRules.length > 0,
+        "This product takes no actions in other systems, so its autonomy rules aren't used. Remove them, or change how far it goes."
+      ]
+    ]);
+  }
+  const mentions = (name) => what.autonomyRules.some((r) => sameName(r.system, name) || r.action.toLowerCase().includes(name.trim().toLowerCase()));
+  return [
+    ...issuesAt(at, [[what.autonomyRules.length === 0, "This product drafts or acts: add at least one autonomy rule."]]),
+    ...what.autonomyRules.flatMap(
+      (r) => issuesAt(at, [
+        [blank(r.action), `${r.id} needs an action.`],
+        [blank(r.system), `${r.id} needs the system the action happens in.`]
+      ])
+    ),
+    ...what.systems.filter((s) => s.role === "acts" && !blank(s.name) && !mentions(s.name)).map((s) => ({ message: `No autonomy rule mentions "${s.name}", where the product acts.`, location: at }))
+  ];
+}
+function capabilityIssues(what) {
+  const issues = [];
+  if (what.capabilities.length === 0) {
+    issues.push({ message: "Add at least one requirement spec.", location: { section: "proposal" } });
+  }
+  for (const c of what.capabilities) {
+    const at = { section: "capability", id: c.id };
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.id)) {
+      issues.push({ message: `"${c.id}" must use lowercase words separated by dashes.`, location: at });
+    }
+    if (c.purpose.trim().length < PURPOSE_MIN_CHARS) {
+      issues.push({ message: `Describe what "${c.id}" is for in at least ${PURPOSE_MIN_CHARS} characters.`, location: at });
+    }
+    if (c.requirements.length === 0) {
+      issues.push({ message: `"${c.id}" has no requirements.`, location: at });
+    }
+    c.requirements.forEach((req, index) => {
+      const label = blank(req.name) ? `Requirement #${index + 1}` : `"${req.name}"`;
+      const where = { ...at, requirement: req.name };
+      if (blank(req.name)) issues.push({ message: `${label} in "${c.id}" needs a name.`, location: where });
+      else if (c.requirements.findIndex((other) => sameName(other.name, req.name)) !== index) {
+        issues.push({ message: `${label} appears twice in "${c.id}".`, location: where });
+      }
+      if (!/\b(SHALL|MUST)\b/.test(req.text)) {
+        issues.push({ message: `${label} must say what the product SHALL or MUST do.`, location: where });
+      }
+      if (req.text.length > REQUIREMENT_MAX_CHARS) {
+        issues.push({
+          message: `${label} is longer than ${REQUIREMENT_MAX_CHARS} characters; split it or move details into scenarios.`,
+          location: where
+        });
+      }
+      if (req.scenarios.length === 0) {
+        issues.push({ message: `${label} needs at least one scenario.`, location: where });
+      }
+      req.scenarios.forEach((s, sIndex) => {
+        const sLabel = blank(s.name) ? `scenario #${sIndex + 1}` : `scenario "${s.name}"`;
+        if (blank(s.name)) issues.push({ message: `In ${label}, ${sLabel} needs a name.`, location: where });
+        if (blank(s.when)) issues.push({ message: `In ${label}, ${sLabel} needs a WHEN.`, location: where });
+        if (blank(s.then)) issues.push({ message: `In ${label}, ${sLabel} needs a THEN.`, location: where });
+      });
+    });
+  }
+  return issues;
+}
+function checkCompleteness(what) {
+  const issues = [
+    ...briefIssues(what),
+    ...proposalIssues(what),
+    ...issuesInUseCases(what),
+    ...releaseIssues(what),
+    ...ruleIssues(what),
+    ...entityIssues(what),
+    ...systemIssues(what),
+    ...autonomyIssues(what),
+    ...capabilityIssues(what)
+  ];
+  return { complete: issues.length === 0, issues };
+}
+
 // src/what/parse.ts
 function sections(markdown, level) {
   const marker = `${"#".repeat(level)} `;
@@ -1145,16 +1206,16 @@ function productIn(meta) {
 }
 var NOT_PRODUCT_SPEC = "No product spec found: docs/product/product.json needs an OpenSpec change in the spec-driven schema next to it.";
 var EARLIER_EXPORT = "This spec uses an earlier format (before formatVersion 5), which these scripts can't read.";
-var escaped = (path3) => path3.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var escaped2 = (path3) => path3.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function changesIn(files, root, schemas) {
-  return Object.keys(files).map((p) => new RegExp(`^${escaped(root)}changes/([^/]+)/\\.openspec\\.yaml$`).exec(p)).filter((m) => !!m && m[1] !== "archive").map((m) => m[1]).filter((name) => {
+  return Object.keys(files).map((p) => new RegExp(`^${escaped2(root)}changes/([^/]+)/\\.openspec\\.yaml$`).exec(p)).filter((m) => !!m && m[1] !== "archive").map((m) => m[1]).filter((name) => {
     const declared = /^schema:\s*(\S+)\s*$/m.exec(files[`${root}changes/${name}/.openspec.yaml`])?.[1];
     return !!declared && schemas.includes(declared);
   });
 }
 function capabilitiesIn(files, dir, proposalMd) {
   const order = bullets(section(section(proposalMd, 2, "Capabilities"), 3, "New Capabilities")).map((line) => /^`([^`]+)`/.exec(line)?.[1]).filter((id) => !!id);
-  return Object.keys(files).map((p) => new RegExp(`^${escaped(dir)}specs/(.+)/spec\\.md$`).exec(p)).filter((m) => !!m).map((m) => parseCapability(m[1], files[m[0]])).sort((a, b) => {
+  return Object.keys(files).map((p) => new RegExp(`^${escaped2(dir)}specs/(.+)/spec\\.md$`).exec(p)).filter((m) => !!m).map((m) => parseCapability(m[1], files[m[0]])).sort((a, b) => {
     const rank = (id) => order.includes(id) ? order.indexOf(id) : Infinity;
     return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
   });
@@ -1400,11 +1461,20 @@ function plannedFiles(loaded) {
   return { files, dropped: tasks.dropped };
 }
 var isPerItem = (p, dir) => new RegExp(`^${PRODUCT_DIR}/(use-cases|work-in-progress)/UC-\\d+[^/]*\\.md$`).test(p) || p.startsWith(`${dir}/specs/`) && p.endsWith("/spec.md");
-function build(root) {
+function build(root, { force = false } = {}) {
   const loaded = loadProject(root);
   if (!loaded.ok) return { error: loaded.error };
   const { files, dropped } = plannedFiles(loaded);
   const dir = changeDir(loaded.what);
+  const lost = lostLines(loaded.files, files, dir);
+  if (lost.length && !force) {
+    return {
+      error: `Nothing was written: build would drop text it can't place.
+${describeLost(lost)}
+Move each line into a section the format reads (see FORMAT.md), or delete it, then run build again. "build --force" drops it.`,
+      lost
+    };
+  }
   const written = [];
   for (const [p, content] of Object.entries(files)) {
     if (loaded.files[p] === content) continue;
@@ -1502,7 +1572,7 @@ function check(loaded, level = "engineering") {
   }
   const { files } = plannedFiles(loaded);
   const stale = Object.keys(files).filter((p) => loaded.files[p] !== files[p]);
-  return { level, problems, stale };
+  return { level, problems, stale, lost: lostLines(loaded.files, files, changeDir(what)) };
 }
 function init(root, change, today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(change)) throw new Error(`"${change}" isn't a valid change name: use lowercase words separated by dashes.`);
@@ -1544,7 +1614,8 @@ var USAGE = `Usage: node specs.mjs <command> [options]
 
 Commands:
   init <change-name>   Start a spec: every file of the format, empty, with its headings
-  build                Rewrite the generated parts from docs/product/ and the requirement specs
+  build                Rewrite the generated parts from docs/product/ and the requirement specs;
+                       refuses when it would drop text it can't place (--force drops it)
   check                Report gaps, named technologies, broken traces and out-of-date files
 
 Options:
@@ -1594,10 +1665,10 @@ function main(argv) {
     }
   }
   if (command === "build") {
-    const result = build(root);
+    const result = build(root, { force: args.includes("--force") });
     if ("error" in result) {
       console.error(result.error);
-      return 2;
+      return result.lost ? 1 : 2;
     }
     for (const p of result.written) console.log(`wrote ${p}`);
     for (const p of result.removed) console.log(`removed ${p}`);
@@ -1618,7 +1689,7 @@ function main(argv) {
     }
     const report = check(loaded, level);
     const validation = level === "engineering" && !args.includes("--no-validate") && report.stale.length === 0 ? validate(root, loaded.what.changeName) : null;
-    const ok = report.problems.length === 0 && report.stale.length === 0 && (validation?.ok ?? true);
+    const ok = report.problems.length === 0 && report.stale.length === 0 && report.lost.length === 0 && (validation?.ok ?? true);
     if (args.includes("--json")) {
       console.log(JSON.stringify({ ok, change: loaded.what.changeName, ...report, validate: validation }, null, 2));
       return ok ? 0 : 1;
@@ -1629,8 +1700,13 @@ function main(argv) {
 ${l}:
 ${mine.map((p) => `  - ${p.where}: ${p.message}`).join("\n")}`);
     }
+    if (report.lost.length) {
+      console.log(`
+Text build would drop, because it is outside the sections the format reads (move it into one, or delete it, before running build):
+${describeLost(report.lost)}`);
+    }
     if (report.stale.length) console.log(`
-Out of date (run build): ${report.stale.join(", ")}`);
+Out of date (${report.lost.length ? "run build once the text above is placed" : "run build"}): ${report.stale.join(", ")}`);
     if (validation && !validation.ok) console.log(`
 openspec validate ${loaded.what.changeName} --strict failed:
 ${validation.output}`);

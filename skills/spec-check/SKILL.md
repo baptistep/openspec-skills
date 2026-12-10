@@ -28,6 +28,7 @@ Problems are grouped by level, each with where it is and what's wrong:
 - **data**: a use case uses an entity that isn't defined, an entity name is duplicated, a system doesn't say what's needed from it, an autonomy rule is missing for a product that drafts or acts; an entity, system or autonomy rule that serves no confirmed use case (from `traces.serves`).
 - **engineering**: a requirement without SHALL or MUST, over 500 characters, without a scenario or a WHEN/THEN, a duplicate requirement name, a purpose under 50 characters; then whatever `openspec validate --strict` reports.
 - **Names technologies** at any level: a language, framework, data store, host or AI model outside `systems.md` and `autonomy.md`. The spec says what, never how. Technology choices go in the Decisions section of `design.md`, which isn't checked.
+- **Text build would drop**: lines a person wrote outside the sections the format reads (a paragraph after a list, an unknown section, an `AND` line in a scenario). `build` refuses until they're placed. Show each line to the user and offer to move it into the section it belongs to, or to delete it; never run `build --force` unless they ask to drop it.
 - **Out of date**: generated files that don't match what they're generated from. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/specs.mjs" build`, then check again. Validation waits until nothing is out of date.
 
 ## Fix it

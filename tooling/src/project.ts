@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { lostLines, describeLost, type LostLine } from "./lost";
 import { mergeDesign, mergeTasks } from "./merge";
 import { checkCompleteness, type Issue } from "./what/completeness";
 import { formatId, idNumber } from "./what/ids";
@@ -114,11 +115,19 @@ export function plannedFiles(loaded: Extract<Loaded, { ok: true }>): { files: Fi
 const isPerItem = (p: string, dir: string) =>
   new RegExp(`^${PRODUCT_DIR}/(use-cases|work-in-progress)/UC-\\d+[^/]*\\.md$`).test(p) || (p.startsWith(`${dir}/specs/`) && p.endsWith("/spec.md"));
 
-export function build(root: string): BuildResult | { error: string } {
+/** Refuses when build would drop text people wrote, unless `force` says to drop it. */
+export function build(root: string, { force = false } = {}): BuildResult | { error: string; lost?: LostLine[] } {
   const loaded = loadProject(root);
   if (!loaded.ok) return { error: loaded.error };
   const { files, dropped } = plannedFiles(loaded);
   const dir = changeDir(loaded.what);
+  const lost = lostLines(loaded.files, files, dir);
+  if (lost.length && !force) {
+    return {
+      error: `Nothing was written: build would drop text it can't place.\n${describeLost(lost)}\nMove each line into a section the format reads (see FORMAT.md), or delete it, then run build again. "build --force" drops it.`,
+      lost,
+    };
+  }
   const written: string[] = [];
   for (const [p, content] of Object.entries(files)) {
     if (loaded.files[p] === content) continue;
@@ -136,7 +145,7 @@ export function build(root: string): BuildResult | { error: string } {
   return { written, removed, dropped };
 }
 
-export type CheckReport = { level: Level; problems: { level: Level; where: string; message: string }[]; stale: string[] };
+export type CheckReport = { level: Level; problems: { level: Level; where: string; message: string }[]; stale: string[]; lost: LostLine[] };
 
 const SECTIONS: Record<Level, string[]> = {
   direction: ["brief", "proposal"],
@@ -233,7 +242,7 @@ export function check(loaded: Extract<Loaded, { ok: true }>, level: Level = "eng
   }
   const { files } = plannedFiles(loaded);
   const stale = Object.keys(files).filter((p) => loaded.files[p] !== files[p]);
-  return { level, problems, stale };
+  return { level, problems, stale, lost: lostLines(loaded.files, files, changeDir(what)) };
 }
 
 /** A new, empty spec: product.json, the change folder and, when missing, openspec/config.yaml. */

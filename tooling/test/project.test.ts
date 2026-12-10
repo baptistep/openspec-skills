@@ -74,6 +74,47 @@ describe("build", () => {
     expect(read(root, `openspec/changes/${change}/tasks.md`)).not.toContain("UC-02");
   });
 
+  it("refuses, writing nothing, when it would drop text a person wrote", () => {
+    const root = sample();
+    const uc = "docs/product/use-cases/UC-02-update-policy-documents.md";
+    writeFileSync(path.join(root, uc), `${read(root, uc)}\nOnly HR may publish on Fridays.\n`);
+    const before = readTree(root);
+    const result = build(root);
+    expect(result).toMatchObject({ error: expect.stringContaining(`${uc}:`), lost: [{ file: uc, text: "Only HR may publish on Fridays." }] });
+    expect(readTree(root)).toEqual(before);
+  });
+
+  it("finds dropped text in the brief, the proposal and the requirement specs", () => {
+    const root = sample();
+    const spec = `openspec/changes/${change}/specs/policy-answers/spec.md`;
+    writeFileSync(path.join(root, "docs/product/brief.md"), read(root, "docs/product/brief.md").replace("# Product Brief\n", "# Product Brief\n\nDraft for the board.\n"));
+    writeFileSync(path.join(root, `openspec/changes/${change}/proposal.md`), `${read(root, `openspec/changes/${change}/proposal.md`)}\n## Risks\n\nAdoption may be slow.\n`);
+    writeFileSync(path.join(root, spec), read(root, spec).replace(/(- \*\*THEN\*\* .*)/, "$1\n- **AND** the answer cites its source"));
+    const result = build(root);
+    expect("lost" in result && result.lost?.map((l) => l.text)).toEqual(["Draft for the board.", "## Risks", "Adoption may be slow.", "- **AND** the answer cites its source"]);
+  });
+
+  it("doesn't count reformatting or regenerated lists as dropped text", () => {
+    const root = sample();
+    const uc = "docs/product/use-cases/UC-02-update-policy-documents.md";
+    const edited = read(root, uc)
+      .replace(/^# UC-02: .*$/m, "# UC-02: Replace policy documents")
+      .replace(/^- /gm, "* ")
+      .replace(/^(\d+)\. /gm, "$1) ");
+    writeFileSync(path.join(root, uc), edited);
+    const result = build(root);
+    expect(result).not.toHaveProperty("error");
+    expect(existsSync(path.join(root, "docs/product/use-cases/UC-02-replace-policy-documents.md"))).toBe(true);
+  });
+
+  it("drops the text with force", () => {
+    const root = sample();
+    const uc = "docs/product/use-cases/UC-02-update-policy-documents.md";
+    writeFileSync(path.join(root, uc), `${read(root, uc)}\nOnly HR may publish on Fridays.\n`);
+    expect(build(root, { force: true })).toMatchObject({ written: [uc] });
+    expect(read(root, uc)).not.toContain("Fridays");
+  });
+
   it("says what's missing when there is no spec", () => {
     expect(build(mkdtempSync(path.join(tmpdir(), "empty-")))).toEqual({ error: expect.stringContaining("init") });
   });
@@ -84,6 +125,14 @@ describe("check", () => {
     const report = check(loaded(sample()));
     expect(report.problems).toEqual([]);
     expect(report.stale).toEqual([]);
+    expect(report.lost).toEqual([]);
+  });
+
+  it("reports text build would drop", () => {
+    const root = sample();
+    const uc = "docs/product/use-cases/UC-02-update-policy-documents.md";
+    writeFileSync(path.join(root, uc), `${read(root, uc)}\nOnly HR may publish on Fridays.\n`);
+    expect(check(loaded(root)).lost).toEqual([{ file: uc, line: expect.any(Number), text: "Only HR may publish on Fridays." }]);
   });
 
   it("names technologies by level, but not system names", () => {

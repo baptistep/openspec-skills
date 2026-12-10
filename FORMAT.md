@@ -54,7 +54,7 @@ The traces of levels 2 and 3 are not visible in the Markdown, so `product.json` 
 
 ## Generated parts
 
-`node scripts/specs.mjs build` rewrites these from the files people edit, with no AI and no dates, so the same input always gives the same files:
+`node scripts/specs.mjs build` rewrites these from the files people edit, with no AI and no dates, so the same input always gives the same files. It also rewrites the files people edit in a standard layout, so it refuses, writing nothing, when that would drop text outside the sections this document describes (a paragraph after a list, an unknown section, an `AND` line in a scenario), and names each line. Move the text into a section the format reads, or delete it; `build --force` drops it.
 
 - `docs/product/use-cases/diagram.md`, the `erDiagram` in `entities.md`, and `product.json` (its counters, the use case order and the release and step ids);
 - the use cases moved between `use-cases/` and `work-in-progress/` to match their status;
