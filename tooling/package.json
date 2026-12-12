@@ -2,9 +2,9 @@
   "name": "openspec-skills-tooling",
   "private": true,
   "type": "module",
-  "description": "Source of scripts/specs.mjs: reads, checks and regenerates product specs with no AI.",
+  "description": "Source of specs.mjs, copied into each skill's scripts/: reads, checks and regenerates product specs with no AI.",
   "scripts": {
-    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=../scripts/specs.mjs --banner:js=\"// Generated from tooling/src by 'npm run build'. Do not edit.\"",
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=../skills/spec-draft/scripts/specs.mjs --banner:js=\"// Generated from tooling/src by 'npm run build'. Do not edit.\" && node sync-skills.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

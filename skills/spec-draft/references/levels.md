@@ -4,7 +4,7 @@ Write one level at a time, top down. Each level follows the levels above it exac
 
 Every file already exists with its headings (`specs.mjs init` creates them). Replace `_None._` with content where there is some, and keep the headings and field lines exactly as [FORMAT.md](../../../FORMAT.md) shows them.
 
-After writing a level, run `specs.mjs build`, then `specs.mjs check --level <level>`, from the project folder. `specs.mjs` is in the plugin's `scripts/` folder; the agent or skill you're running gives its full path.
+After writing a level, run `specs.mjs build`, then `specs.mjs check --level <level>`, from the project folder. `specs.mjs` is in the skill's `scripts/` folder; the skill or the prompt you're following gives its full path.
 
 `build` regenerates the derived files (diagrams, folded requirements, design, tasks) and normalises what you wrote, so read a file again before editing it after a build. If it refuses because it would drop text, that text is outside the sections the format reads: move it into one (or into a scenario of its own), then build again. Never use `--force` to get past it.
 

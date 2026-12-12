@@ -1,4 +1,4 @@
-# OpenSpec skills for Claude Code
+# OpenSpec skills
 
 **Turn a product document into specs a coding agent can build from, check them without AI, and review them in the browser while Claude does the editing.**
 
@@ -18,7 +18,7 @@ And before any of that, someone has to write the plan. A product brief says what
 not the use cases, the rules, the data or the requirements a coding agent needs. Writing those by
 hand is slow; asking an AI in one go gives you a confident wall of text that drifts from the brief.
 
-This plugin gives you three skills that work together:
+Three [Agent Skills](https://agentskills.io) for Claude Code that work together. Install all three or only the ones you need:
 
 | Skill | What it does |
 | --- | --- |
@@ -50,8 +50,8 @@ far it uses AI), then writes the spec top down:
 | 4. Engineering | OpenSpec requirement specs, each citing the use cases and rules it implements | `openspec validate --strict` and more |
 | 5. Design and tasks | Technology decisions, and implementation tasks under each use case | Generated parts left intact |
 
-Each level runs in its own agent and follows the levels above it exactly. After each one, a script
-checks it and the agent fixes what's wrong before the next level starts, so a gap in the use cases
+Each level runs in its own subagent and follows the levels above it exactly. After each one, a script
+checks it and the subagent fixes what's wrong before the next level starts, so a gap in the use cases
 doesn't silently turn into a gap in the requirements.
 
 The first four levels stay **technology-neutral**: no languages, frameworks or AI models, only what
@@ -68,10 +68,10 @@ wrote from it.
 
 ## spec-check
 
-Ask *"check the spec"*, or run the script yourself:
+Ask *"check the spec"*, or run the script yourself from your project folder:
 
 ```bash
-node scripts/specs.mjs check
+node ~/.claude/skills/spec-check/scripts/specs.mjs check
 ```
 
 It reports, level by level:
@@ -179,11 +179,15 @@ You need [Claude Code](https://claude.com/claude-code), Node 20 or later (for `s
 only). The [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) is optional: with it, every
 check also runs `openspec validate --strict`.
 
-In Claude Code:
+With the [skills CLI](https://github.com/vercel-labs/skills), which lets you pick the skills and
+whether they go in your project or in `~/.claude/skills/`:
 
+```bash
+npx skills add baptistep/openspec-skills
 ```
-/plugin install openspec-skills --marketplace baptistep/specdrivenbuild
-```
+
+Or by hand: copy the folders under [`skills/`](skills) into `~/.claude/skills/` (for all your
+projects) or `.claude/skills/` (for one). Each skill folder is complete on its own.
 
 Then, in your project, ask:
 
@@ -195,7 +199,7 @@ Then, in your project, ask:
 
 ## Choosing models
 
-The agents pick their own model, so a draft costs what each level needs and no more:
+`spec-draft` starts each level with its own model, so a draft costs what each level needs and no more:
 
 | Work | Model | Effort | Why |
 | --- | --- | --- | --- |
@@ -206,8 +210,8 @@ The agents pick their own model, so a draft costs what each level needs and no m
 | `spec-check`, `build`, the review page | None | — | Plain scripts. They cost nothing and give the same answer every time. |
 
 - **Long or messy sources** (a 60-page PRD, contradictory notes, several call transcripts):
-  run the session on **Claude Fable 5.2**, and change `model: opus` to `model: fable` in
-  `agents/spec-direction.md` and `agents/spec-behaviour.md`. It costs more, and it's worth it when
+  run the session on **Claude Fable 5.2**, and change `opus` to `fable` for the direction and
+  behaviour levels in the table at the top of `spec-draft/SKILL.md`. It costs more, and it's worth it when
   Opus misses the point of the document.
 - **Don't draft with Haiku.** It's fine for quick questions about a spec, but it loses the
   thread between levels.
@@ -248,9 +252,12 @@ proposal, spec and tasks change. `git checkout examples/toolshed` puts the demo 
 
 Issues and pull requests are welcome.
 
-- `scripts/specs.mjs` is generated from [`tooling/`](tooling); don't edit it directly. In `tooling/`, run
-  `npm install`, `npm test` and `npm run typecheck`, then `npm run build` to regenerate it, and commit
-  both.
+- Each skill is installed on its own, so it carries its own copy of what it shares with the
+  others: `scripts/specs.mjs`, `references/format.md` and `references/method.md`. Don't edit the
+  copies. `specs.mjs` is generated from [`tooling/`](tooling), `format.md` from
+  [FORMAT.md](FORMAT.md) and `method.md` from `skills/spec-draft/references/method.md`. In
+  `tooling/`, run `npm install`, `npm test` and `npm run typecheck`, then `npm run build` to
+  regenerate every copy, and commit them. CI fails when a copy is out of date.
 - The review server's tests use only the standard library:
 
   ```bash

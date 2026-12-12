@@ -5,14 +5,14 @@ description: Check a product spec (docs/product/ plus its OpenSpec change) for g
 
 # spec-check
 
-Checks a spec in the [product spec format](${CLAUDE_PLUGIN_ROOT}/FORMAT.md): `docs/product/` (brief, releases, use cases, business rules, entities, systems, autonomy rules) and one OpenSpec change built from it. The check is a script, not a judgement: the same files always give the same report.
+Checks a spec in the [product spec format](references/format.md): `docs/product/` (brief, releases, use cases, business rules, entities, systems, autonomy rules) and one OpenSpec change built from it. The check is a script, not a judgement: the same files always give the same report.
 
 ## Run it
 
 From the project folder (the one holding `docs/product/`):
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/specs.mjs" check
+node "${CLAUDE_SKILL_DIR}/scripts/specs.mjs" check
 ```
 
 Add `--level direction|behaviour|data|engineering` to check only up to that level, `--json` for a machine-readable report, `--no-validate` to skip `openspec validate --strict` (it runs at the engineering level when the `openspec` CLI is installed). Exit code 0 means nothing to fix.
@@ -29,13 +29,13 @@ Problems are grouped by level, each with where it is and what's wrong:
 - **engineering**: a requirement without SHALL or MUST, over 500 characters, without a scenario or a WHEN/THEN, a duplicate requirement name, a purpose under 50 characters; then whatever `openspec validate --strict` reports.
 - **Names technologies** at any level: a language, framework, data store, host or AI model outside `systems.md` and `autonomy.md`. The spec says what, never how. Technology choices go in the Decisions section of `design.md`, which isn't checked.
 - **Text build would drop**: lines a person wrote outside the sections the format reads (a paragraph after a list, an unknown section, an `AND` line in a scenario). `build` refuses until they're placed. Show each line to the user and offer to move it into the section it belongs to, or to delete it; never run `build --force` unless they ask to drop it.
-- **Out of date**: generated files that don't match what they're generated from. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/specs.mjs" build`, then check again. Validation waits until nothing is out of date.
+- **Out of date**: generated files that don't match what they're generated from. Run `node "${CLAUDE_SKILL_DIR}/scripts/specs.mjs" build`, then check again. Validation waits until nothing is out of date.
 
 ## Fix it
 
 Report the problems to the user in plain words, grouped the same way, then offer to fix them. When they agree:
 
-- Edit the files people edit: `docs/product/*.md` and the capability specs under `openspec/changes/<change>/specs/` (except `business-rules/` and the `UC-xx:` requirements, which are generated from `docs/product/`). Follow [FORMAT.md](${CLAUDE_PLUGIN_ROOT}/FORMAT.md) and the rules in [the method](${CLAUDE_PLUGIN_ROOT}/skills/spec-draft/references/method.md).
+- Edit the files people edit: `docs/product/*.md` and the capability specs under `openspec/changes/<change>/specs/` (except `business-rules/` and the `UC-xx:` requirements, which are generated from `docs/product/`). Follow [FORMAT.md](references/format.md) and the rules in [the method](references/method.md).
 - Never change a `UC-xx`, `BR-xx` or `AR-xx` identifier. A new one takes the next free number from `counters` in `product.json`.
 - Fix the top level first: a problem in the direction can change everything below it.
 - A missing trace usually means a real gap (an outcome nobody delivers, an entity nothing uses). Ask the user whether to add what's missing or remove what's unused, rather than editing `traces` to make the check pass.
